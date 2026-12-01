@@ -1,7 +1,7 @@
 "use client";
 
 import { Page, Banner, ContactBlock, Paragraphs, printColorAdjust, formatFCFA } from "@/components/admin/marketing/document-print-primitives";
-import type { QuotePaymentTerm } from "@/lib/api/types";
+import type { DocumentTax, QuotePaymentTerm, QuoteSettings } from "@/lib/api/types";
 
 /** Only the fields the document shell actually renders — deliberately
  * looser than the full `Quote` type so the live editor's in-memory draft
@@ -37,6 +37,7 @@ export interface QuoteDocumentSettings {
   amount_basis?: "HT" | "TTC";
   vat_rate?: string;
   css_rate?: string;
+  taxes?: DocumentTax[];
 }
 
 /** The three-page devis document shell — pure presentation, no fetching.
@@ -44,6 +45,24 @@ export interface QuoteDocumentSettings {
  * and by the live editor's side preview (fed the in-progress form
  * state), so both always render identically. */
 export const QUOTE_PAGE_COUNT = 3;
+
+/** Champs de taxes d'un devis enregistré (absents sur un brouillon non créé). */
+export type QuoteTaxSource = { vat_rate?: string; css_rate?: string; extra_taxes?: DocumentTax[] };
+
+/** Taxes d'un devis : celles figées à sa création (TVA, CSS, autres), ou,
+ * pour un devis pas encore enregistré, la liste des paramètres.
+ * `rate` en fraction (0.18 = 18 %). */
+export function quoteTaxes(quote: QuoteTaxSource | null | undefined, settings: Pick<QuoteSettings, "taxes"> | null | undefined) {
+  const toRate = (percent: string) => (Number(String(percent).replace(",", ".")) || 0) / 100;
+  if (quote && quote.vat_rate !== undefined) {
+    const list: { name: string; rate: number }[] = [];
+    if (Number(quote.vat_rate)) list.push({ name: "TVA", rate: Number(quote.vat_rate) });
+    if (Number(quote.css_rate)) list.push({ name: "CSS", rate: Number(quote.css_rate) });
+    for (const t of quote.extra_taxes ?? []) list.push({ name: t.name, rate: toRate(t.percent) });
+    return list;
+  }
+  return (settings?.taxes ?? []).map((t) => ({ name: t.name, rate: toRate(t.percent) }));
+}
 
 export function QuoteDocumentPages({
   quote,
@@ -65,9 +84,9 @@ export function QuoteDocumentPages({
 }) {
   const totalLines = quote.lines.reduce((sum, l) => sum + Number(l.total_line || 0), 0);
   const total = totalLines - Number(quote.discount_amount || 0);
-  // Taux du devis (figés à sa création), sinon ceux des paramètres.
-  const vatRate = Number((quote as { vat_rate?: string }).vat_rate ?? settings.vat_rate ?? 0.18);
-  const cssRate = Number((quote as { css_rate?: string }).css_rate ?? settings.css_rate ?? 0.01);
+  // Taxes du devis (figées à sa création), sinon la liste des paramètres.
+  const taxes = quoteTaxes(quote as QuoteTaxSource, settings);
+  const taxRate = taxes.reduce((sum, t) => sum + t.rate, 0);
   const terms = quote.payment_terms.length > 0 ? quote.payment_terms : settings.default_payment_terms;
   const clientLabel = quote.client_name || "Client";
 
@@ -182,10 +201,12 @@ export function QuoteDocumentPages({
               ) : (
                 <>
                   <p className="text-xs text-white/80">
-                    Total HT : {formatFCFA(total)} · TVA {pct(vatRate)} % : {formatFCFA(total * vatRate)}
-                    {cssRate > 0 && <> · CSS {pct(cssRate)} % : {formatFCFA(total * cssRate)}</>}
+                    Total HT : {formatFCFA(total)}
+                    {taxes.map((t) => (
+                      <span key={t.name}> · {t.name} {pct(t.rate)} % : {formatFCFA(total * t.rate)}</span>
+                    ))}
                   </p>
-                  <p className="text-lg font-bold text-white">Total TTC : {formatFCFA(total * (1 + vatRate + cssRate))}</p>
+                  <p className="text-lg font-bold text-white">Total TTC : {formatFCFA(total * (1 + taxRate))}</p>
                 </>
               )}
             </div>

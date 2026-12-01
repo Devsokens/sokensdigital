@@ -84,6 +84,8 @@ export interface ContractDocumentSettings extends ContractSettings {
   company_stamp_url: string;
   /** Taux de CSS en vigueur, cité à l'article 7. */
   css_rate?: string;
+  /** Liste des taxes en vigueur (paramètres des documents), citée à l'article 7.2. */
+  taxes?: { name: string; percent: string }[];
 }
 
 export interface ContractEditorQuote {
@@ -99,6 +101,7 @@ export interface ContractEditorQuote {
   total_ht: string;
   vat_rate?: string;
   css_rate?: string;
+  extra_taxes?: { name: string; percent: string }[];
   payment_terms: ContractScheduleTerm[];
   document_color: string;
 }

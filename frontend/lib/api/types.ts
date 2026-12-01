@@ -512,6 +512,8 @@ export interface Quote {
   /** Taux figés sur le devis à sa création. */
   vat_rate?: string;
   css_rate?: string;
+  /** Autres taxes figées à la création du devis, percent en %. */
+  extra_taxes?: DocumentTax[];
   total_ttc: string;
   tracking_token: string;
   sent_at: string | null;
@@ -580,6 +582,14 @@ export interface QuoteSettings {
   /** Taux en vigueur (décimaux, ex. 0.18 / 0.01), partagés devis/factures/contrats. */
   vat_rate?: string;
   css_rate?: string;
+  /** Liste complète des taxes (TVA, CSS, autres) : ajouter, modifier, supprimer. */
+  taxes?: DocumentTax[];
+}
+
+/** Taxe de la liste des paramètres : percent en % (« 18 » = 18 %). */
+export interface DocumentTax {
+  name: string;
+  percent: string;
 }
 
 export interface LeadsOverTimePoint {

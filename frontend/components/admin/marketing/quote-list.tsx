@@ -23,6 +23,7 @@ import {
   updateQuoteSettings, downloadQuotePdf } from "@/lib/api/marketing";
 import type { Quote, QuoteStatus, QuotePaymentTerm, QuoteSettings } from "@/lib/api/types";
 import { QuoteViewerModal } from "@/components/admin/marketing/quote-viewer-modal";
+import { TaxListEditor } from "@/components/admin/marketing/tax-list-editor";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { useAutoRefresh } from "@/lib/admin/auto-refresh";
 
@@ -419,11 +420,19 @@ export function QuoteSettingsForm({ onSaved }: { onSaved: () => void }) {
     setError(null);
     setSaving(true);
     try {
-      const { vat_rate, css_rate, ...rest } = settings;
-      await updateQuoteSettings(canEditRates ? { ...rest, vat_rate, css_rate } : rest);
+      // Les taux passent désormais par la liste des taxes (TVA et CSS comprises).
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { vat_rate, css_rate, taxes, ...rest } = settings;
+      const cleaned = (taxes ?? [])
+        .map((t) => ({ name: t.name.trim(), percent: String(t.percent).replace(",", ".").trim() }))
+        .filter((t) => t.name || t.percent);
+      await updateQuoteSettings(canEditRates ? { ...rest, taxes: cleaned } : rest);
       onSaved();
-    } catch {
-      setError("Impossible d'enregistrer les paramètres.");
+    } catch (err) {
+      const body = err instanceof ApiError && err.body && typeof err.body === "object" ? (err.body as Record<string, unknown>) : null;
+      const first = body ? (body.taxes ?? body.detail ?? Object.values(body)[0]) : null;
+      const detail = Array.isArray(first) ? first[0] : first;
+      setError(typeof detail === "string" ? detail : "Impossible d'enregistrer les paramètres.");
     } finally {
       setSaving(false);
     }
@@ -546,40 +555,17 @@ export function QuoteSettingsForm({ onSaved }: { onSaved: () => void }) {
       </div>
 
       <div>
-        <span className={labelClass}>Taxes appliquées (devis, factures, contrats)</span>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="mb-1 block text-xs text-neutral-500">TVA (%)</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min={0}
-              max={100}
-              disabled={!canEditRates}
-              value={settings.vat_rate !== undefined ? String(Math.round(Number(settings.vat_rate) * 1000) / 10) : ""}
-              onChange={(e) => setSettings({ ...settings, vat_rate: String((Number(e.target.value) || 0) / 100) })}
-              className={inputClass}
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-neutral-500">CSS (%) — Contribution Spéciale de Solidarité</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min={0}
-              max={20}
-              disabled={!canEditRates}
-              value={settings.css_rate !== undefined ? String(Math.round(Number(settings.css_rate) * 1000) / 10) : ""}
-              onChange={(e) => setSettings({ ...settings, css_rate: String((Number(e.target.value) || 0) / 100) })}
-              className={inputClass}
-            />
-          </label>
-        </div>
-        <p className="mt-1 text-xs text-neutral-400">
+        <span className={labelClass}>Taxes des devis et factures</span>
+        <TaxListEditor
+          value={settings.taxes ?? []}
+          onChange={(taxes) => setSettings({ ...settings, taxes })}
+          disabled={!canEditRates}
+        />
+        <p className="mt-1.5 text-xs text-neutral-400">
           Calculées sur le montant HT et ajoutées au TTC des nouveaux devis, factures et contrats.{" "}
-          {canEditRates ? "Les documents déjà émis gardent leurs taux." : "Modifiables par le gérant, la comptabilité et les Super-Admins."}
+          {canEditRates
+            ? "Les documents déjà émis gardent leurs taxes ; chaque modification est notifiée à l'équipe."
+            : "Modifiables par le gérant, la comptabilité et les Super-Admins."}
         </p>
       </div>
 
@@ -587,7 +573,7 @@ export function QuoteSettingsForm({ onSaved }: { onSaved: () => void }) {
         <span className={labelClass}>Montant affiché sur les devis</span>
         <div className="grid grid-cols-2 gap-2">
           {([
-            ["TTC", "TTC", "TVA 18 % comprise"],
+            ["TTC", "TTC", "Taxes comprises"],
             ["HT", "HT", "Hors taxes"],
           ] as const).map(([value, label, hint]) => (
             <button

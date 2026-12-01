@@ -51,7 +51,14 @@ def contract_settings_dict() -> dict:
         'company_stamp_url': q.company_stamp_url,
         # Taux de CSS en vigueur, cité à l'article 7 (prix).
         'css_rate': str(_css_rate()),
+        # Liste des taxes en vigueur (paramètres des documents), citée à l'article 7.2.
+        'taxes': _tax_list(),
     }
+
+
+def _tax_list():
+    from finance.taxes import tax_list
+    return tax_list()
 
 
 def _css_rate():

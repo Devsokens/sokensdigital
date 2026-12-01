@@ -22,6 +22,7 @@ from core.permissions import gerant_recipients, has_role, is_gerant, is_subcontr
 from core.storage import upload_disbursement_quote
 from decimal import Decimal as D
 from django.utils import timezone
+from finance.taxes import tax_list
 from finance.models import (
     Account,
     FinanceSettings,
@@ -698,6 +699,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 'css_rate': str(FinanceSettings.load().css_rate),
                 'extra_taxes': FinanceSettings.load().extra_taxes or [],
             },
+            # Liste complète (TVA, CSS, autres) telle qu'affichée dans les paramètres.
+            'taxes': tax_list(),
             'quotes': quote_options,
         })
 
@@ -1466,21 +1469,21 @@ class TaxRatesView(APIView):
 
     @extend_schema(tags=['Finance & Comptabilité'], summary='Modifier les taux de TVA et de CSS par défaut')
     def patch(self, request):
-        from core.models import AuditLog
         from finance.serializers import TaxRatesSerializer
+        from finance.taxes import describe_changes, notify_tax_change, tax_list
         from marketing.serializers import can_edit_tax_rates
         if not can_edit_tax_rates(request.user):
             return Response({'detail': 'Les taux sont modifiables par le gérant, la comptabilité et les Super-Admins.'}, status=status.HTTP_403_FORBIDDEN)
         settings_obj = FinanceSettings.load()
-        before = {'vat_rate': str(settings_obj.vat_rate), 'css_rate': str(settings_obj.css_rate), 'extra_taxes': settings_obj.extra_taxes}
+        before = tax_list(settings_obj)
         serializer = TaxRatesSerializer(settings_obj, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        AuditLog.objects.log_action(
-            request.user, 'TAUX_FISCAUX_MODIFIES', 'FinanceSettings', settings_obj.pk,
-            details={'avant': before, 'apres': {'vat_rate': str(settings_obj.vat_rate), 'css_rate': str(settings_obj.css_rate), 'extra_taxes': settings_obj.extra_taxes}},
-            ip_address=request.META.get('REMOTE_ADDR'),
-        )
+        after = tax_list(FinanceSettings.load())
+        # Même trace et même notification que la liste des paramètres des documents.
+        changes = describe_changes(before, after)
+        if changes:
+            notify_tax_change(before, after, changes, request.user, request.META.get('REMOTE_ADDR'))
         return Response(serializer.data)
 
 

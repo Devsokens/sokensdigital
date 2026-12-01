@@ -16,7 +16,7 @@ import {
   type QuoteLineInput,
 } from "@/lib/api/marketing";
 import type { Quote, QuoteSettings, QuotePaymentTerm, Lead } from "@/lib/api/types";
-import { QuoteDocumentPages, QUOTE_PAGE_COUNT, type QuoteDocumentData } from "@/components/admin/marketing/quote-document-pages";
+import { QuoteDocumentPages, QUOTE_PAGE_COUNT, quoteTaxes, type QuoteDocumentData } from "@/components/admin/marketing/quote-document-pages";
 import { DocumentPreviewCards } from "@/components/admin/marketing/document-preview-cards";
 import { DOCUMENT_COLOR_SWATCHES } from "@/components/admin/marketing/document-print-primitives";
 import { ClientLeadSelector, type SelectedClientEntity } from "@/components/admin/marketing/client-lead-selector";
@@ -104,16 +104,16 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
     (sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0),
     0
   ) - (Number(discount) || 0);
-  // Taux du devis (figés à sa création), sinon ceux en vigueur dans les paramètres.
-  const vatRate = Number(quote?.vat_rate ?? settings?.vat_rate ?? 0.18);
-  const cssRate = Number(quote?.css_rate ?? settings?.css_rate ?? 0.01);
-  const estimatedTtc = estimatedHt * (1 + vatRate + cssRate);
+  // Taxes du devis (figées à sa création), sinon la liste des paramètres.
+  const taxes = quoteTaxes(quote, settings);
+  const taxRate = taxes.reduce((sum, t) => sum + t.rate, 0);
+  const estimatedTtc = estimatedHt * (1 + taxRate);
 
   // Prix de la grille = TTC ; les lignes du devis sont en HT.
   function addCatalogueOffer(offerId: string) {
     const offer = catalogue.find((o) => o.id === offerId);
     if (!offer) return;
-    const ht = Number(offer.price_ttc) / (1 + vatRate + cssRate);
+    const ht = Number(offer.price_ttc) / (1 + taxRate);
     const period = offer.kind === "MENSUEL" ? " (abonnement mensuel, réglé en une fois chaque mois)" : offer.kind === "ANNUEL" ? " (abonnement annuel)" : "";
     const line = { ...EMPTY_LINE, service_title: offer.name + period, description: offer.features, unit_price: ht.toFixed(2) };
     setLines((prev) => (prev.length === 1 && !prev[0].service_title.trim() ? [line] : [...prev, line]));
@@ -367,8 +367,11 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
                 ) : (
                   <>
                     <div>Total HT : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
-                    <div>TVA {Math.round(vatRate * 1000) / 10} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * vatRate)}</span></div>
-                    <div>CSS {Math.round(cssRate * 1000) / 10} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * cssRate)}</span></div>
+                    {taxes.map((t) => (
+                      <div key={t.name}>
+                        {t.name} {Math.round(t.rate * 10000) / 100} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * t.rate)}</span>
+                      </div>
+                    ))}
                     <div>Montant du devis (TTC) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedTtc)}</span></div>
                   </>
                 )}
@@ -421,8 +424,11 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
                 ) : (
                   <>
                     <div>Total HT : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
-                    <div>TVA {Math.round(vatRate * 1000) / 10} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * vatRate)}</span></div>
-                    <div>CSS {Math.round(cssRate * 1000) / 10} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * cssRate)}</span></div>
+                    {taxes.map((t) => (
+                      <div key={t.name}>
+                        {t.name} {Math.round(t.rate * 10000) / 100} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * t.rate)}</span>
+                      </div>
+                    ))}
                     <div>Montant du devis (TTC) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedTtc)}</span></div>
                   </>
                 )}

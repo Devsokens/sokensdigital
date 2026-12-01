@@ -230,12 +230,12 @@ class QuoteSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'quote_number', 'lead', 'created_by', 'client_name', 'intro_message',
             'subject', 'description', 'project_duration', 'payment_terms', 'issue_date',
-            'expiry_date', 'status', 'discount_amount', 'total_ht', 'vat_rate', 'css_rate', 'total_ttc',
+            'expiry_date', 'status', 'discount_amount', 'total_ht', 'vat_rate', 'css_rate', 'extra_taxes', 'total_ttc',
             'tracking_token', 'sent_at', 'opened_at', 'signed_at', 'signature_url', 'parent_quote', 'version',
             'document_color', 'lines', 'created_at', 'updated_at',
         ]
         read_only_fields = [
-            'quote_number', 'status', 'total_ht', 'vat_rate', 'css_rate', 'total_ttc', 'tracking_token',
+            'quote_number', 'status', 'total_ht', 'vat_rate', 'css_rate', 'extra_taxes', 'total_ttc', 'tracking_token',
             'sent_at', 'opened_at', 'signed_at', 'signature_url', 'parent_quote', 'version', 'updated_at',
         ]
 
@@ -243,9 +243,9 @@ class QuoteSerializer(serializers.ModelSerializer):
         lines_data = validated_data.pop('lines', [])
         if not validated_data.get('payment_terms'):
             validated_data['payment_terms'] = QuoteSettings.load().default_payment_terms
-        from marketing.models import current_css_rate, current_vat_rate
-        validated_data['vat_rate'] = current_vat_rate()
-        validated_data['css_rate'] = current_css_rate()
+        # Taxes de la liste des paramètres, figées sur le devis.
+        from finance.taxes import document_taxes
+        validated_data.update(document_taxes())
         quote = Quote.objects.create(**validated_data)
         for line_data in lines_data:
             QuoteLine.objects.create(quote=quote, **line_data)
@@ -458,12 +458,16 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
     # visible et modifiable ici aussi.
     css_rate = serializers.DecimalField(max_digits=4, decimal_places=3, required=False)
     vat_rate = serializers.DecimalField(max_digits=4, decimal_places=2, required=False)
+    # Liste complète des taxes des devis et factures (ajouter, modifier,
+    # supprimer) : [{name, percent}] — voir finance.taxes.
+    taxes = serializers.ListField(child=serializers.DictField(), required=False)
 
     class Meta:
         model = QuoteSettings
         fields = [
             'company_address', 'company_phone', 'company_email', 'company_rccm', 'company_nif', 'company_stamp_url',
             'payment_methods', 'default_payment_terms', 'footer_note', 'invoice_footer_note', 'amount_basis', 'css_rate', 'vat_rate',
+            'taxes',
         ]
 
     def to_representation(self, instance):
@@ -472,7 +476,13 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
         finance = FinanceSettings.load()
         data['css_rate'] = str(Decimal(finance.css_rate).quantize(Decimal('0.001')))
         data['vat_rate'] = str(Decimal(finance.vat_rate).quantize(Decimal('0.01')))
+        from finance.taxes import tax_list
+        data['taxes'] = tax_list(finance)
         return data
+
+    def validate_taxes(self, value):
+        from finance.taxes import clean_tax_list
+        return clean_tax_list(value)
 
     def validate_css_rate(self, value):
         from finance.models import MAX_CSS_RATE
@@ -487,18 +497,29 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
         return value
 
     def update(self, instance, validated_data):
+        from finance.taxes import save_tax_list, tax_list
+        request = self.context.get('request')
+        user = request.user if request else None
         rates = {k: validated_data.pop(k) for k in ('css_rate', 'vat_rate') if k in validated_data}
-        if rates and not can_edit_tax_rates(self.context.get('request') and self.context['request'].user):
-            raise serializers.ValidationError({'css_rate': 'Les taux de TVA et de CSS sont modifiables par le gérant, la comptabilité et les Super-Admins.'})
+        taxes = validated_data.pop('taxes', None)
+        if (rates or taxes is not None) and not can_edit_tax_rates(user):
+            raise serializers.ValidationError({'taxes': 'Les taxes sont modifiables par le gérant, la comptabilité et les Super-Admins.'})
         instance = super().update(instance, validated_data)
-        if rates:
-            # Même réglage que Facturation > Taux fiscaux : nouveaux devis,
-            # factures et contrats. Les documents émis gardent leurs taux.
-            from finance.models import FinanceSettings
-            finance = FinanceSettings.load()
-            for key, value in rates.items():
-                setattr(finance, key, value)
-            finance.save(update_fields=[*rates.keys(), 'updated_at'])
+        if taxes is None and rates:
+            # Ancien format (taux de TVA / CSS seuls) : converti en liste.
+            taxes = [t for t in tax_list() if t['name'] not in ('TVA', 'CSS')]
+            for name, key in (('TVA', 'vat_rate'), ('CSS', 'css_rate')):
+                value = rates.get(key)
+                if value is None:
+                    current = next((t for t in tax_list() if t['name'] == name), None)
+                    if current:
+                        taxes.append(current)
+                elif value > 0:
+                    taxes.append({'name': name, 'percent': f'{(value * 100).normalize():f}'})
+        if taxes is not None:
+            # Même liste pour les nouveaux devis, factures et contrats ; les
+            # documents émis gardent leurs taxes. Trace + notification.
+            save_tax_list(taxes, user, request.META.get('REMOTE_ADDR') if request else None)
         return instance
 
 

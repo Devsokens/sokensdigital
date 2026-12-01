@@ -1070,6 +1070,9 @@ class QuoteViewSet(viewsets.ModelViewSet):
             payment_terms=original.payment_terms,
             expiry_date=original.expiry_date,
             discount_amount=original.discount_amount,
+            vat_rate=original.vat_rate,
+            css_rate=original.css_rate,
+            extra_taxes=original.extra_taxes,
             parent_quote=original,
             version=original.version + 1,
         )
@@ -1124,6 +1127,10 @@ class QuoteViewSet(viewsets.ModelViewSet):
             discount_amount=quote.discount_amount or 0,
             discount_reason=f'remise du devis {quote.quote_number}' if quote.discount_amount else '',
             document_color=quote.document_color,
+            # Mêmes taxes que le devis accepté par le client.
+            vat_rate=quote.vat_rate,
+            css_rate=quote.css_rate,
+            extra_taxes=[{'name': t.get('name'), 'percent': t.get('percent')} for t in (quote.extra_taxes or [])],
             issue_date=timezone.now().date(),
             due_date=quote.expiry_date,
             created_by=request.user,
@@ -1528,6 +1535,7 @@ class ServiceContractViewSet(viewsets.ModelViewSet):
                 # Taux du devis : le montant TTC repris au contrat est le sien.
                 'vat_rate': str(quote.vat_rate),
                 'css_rate': str(quote.css_rate),
+                'extra_taxes': quote.extra_taxes or [],
                 'payment_terms': quote.payment_terms or [],
                 'document_color': quote.document_color,
             })
