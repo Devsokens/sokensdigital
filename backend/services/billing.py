@@ -36,7 +36,7 @@ def create_period_invoice(subscription, user):
     from services.models import ServicePeriod, Subscription
 
     with transaction.atomic():
-        sub = Subscription.objects.select_for_update().select_related('offer', 'client').get(pk=subscription.pk)
+        sub = Subscription.objects.select_for_update(of=('self',)).select_related('offer', 'client').get(pk=subscription.pk)
         if sub.status != Subscription.Status.ACTIVE:
             raise ValueError("L'abonnement n'est pas actif.")
         if sub.periods.filter(status=ServicePeriod.Status.EN_ATTENTE_PAIEMENT).exists():

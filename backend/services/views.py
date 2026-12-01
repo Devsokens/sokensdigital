@@ -191,7 +191,7 @@ class ServicePeriodViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         obligatoire si l'offre l'exige. `carry_over` = report exceptionnel
         {clé: quantité} vers la période suivante, avec `carry_reason`."""
         with transaction.atomic():
-            period = ServicePeriod.objects.select_for_update().select_related('subscription__offer').get(
+            period = ServicePeriod.objects.select_for_update(of=('self',)).select_related('subscription__offer').get(
                 pk=self.get_object().pk,
             )
             offer = period.subscription.offer
@@ -319,7 +319,7 @@ class DeliverableViewSet(viewsets.ModelViewSet):
         reste pas assez de quota (demande hors formule = nouveau devis)."""
         target = request.data.get('status')
         with transaction.atomic():
-            deliverable = Deliverable.objects.select_for_update().select_related('period__subscription__offer').get(
+            deliverable = Deliverable.objects.select_for_update(of=('self',)).select_related('period__subscription__offer').get(
                 pk=self.get_object().pk,
             )
             self._check_manage(deliverable.period)
