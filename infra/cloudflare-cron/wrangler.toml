@@ -4,7 +4,7 @@ main = "worker.js"
 compatibility_date = "2025-01-01"
 
 [vars]
-BACKEND_URL = "https://sokens-backend.onrender.com"
+BACKEND_URL = "https://api.sokensdigital.com"
 
 # Heures en UTC (Libreville = UTC+1) : toutes les 10 min, du lundi au samedi,
 # de 6 h à 19 h 50 UTC, soit de 7 h à 20 h 50 à Libreville.
