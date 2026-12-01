@@ -14,6 +14,8 @@ class CoreConfig(AppConfig):
     def ready(self):
         self._init_firebase()
         import core.schema  # noqa: F401 — registers the drf-spectacular auth extension
+        from core.performance import connect_change_signals
+        connect_change_signals()
 
     def _init_firebase(self):
         import firebase_admin

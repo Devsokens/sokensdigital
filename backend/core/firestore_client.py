@@ -16,6 +16,9 @@ _client = None
 # change, so the common case (an admin changes a role, expects it to take
 # effect) doesn't even wait out the TTL.
 ROLE_CACHE_TTL = 45  # seconds
+# Copie en mémoire du processus, plus courte : évite une commande Upstash à
+# chaque requête authentifiée.
+LOCAL_ROLE_CACHE_TTL = 30
 _ROLE_CACHE_NONE = '__none__'  # cache.get() returning None is ambiguous
 # between "not cached" and "cached as no role" — this sentinel disambiguates.
 
@@ -25,6 +28,8 @@ def _role_cache_key(firebase_uid: str) -> str:
 
 
 def invalidate_role_cache(firebase_uid: str) -> None:
+    from django.core.cache import caches
+    caches['local'].delete(_role_cache_key(firebase_uid))
     try:
         cache.delete(_role_cache_key(firebase_uid))
     except Exception:
@@ -67,10 +72,17 @@ def get_profile_roles(firebase_uid: str) -> list[str]:
         return []
 
     cache_key = _role_cache_key(firebase_uid)
-    try:
-        cached = cache.get(cache_key)
-    except Exception:
-        cached = None
+    # D'abord la mémoire du processus (aucune commande Upstash), puis Redis.
+    from django.core.cache import caches
+    local = caches['local']
+    cached = local.get(cache_key)
+    if cached is None:
+        try:
+            cached = cache.get(cache_key)
+        except Exception:
+            cached = None
+        if cached is not None:
+            local.set(cache_key, cached, timeout=LOCAL_ROLE_CACHE_TTL)
     if cached is not None:
         return [] if cached == _ROLE_CACHE_NONE else cached
 
@@ -88,8 +100,10 @@ def get_profile_roles(firebase_uid: str) -> list[str]:
         elif doc.get('role'):
             roles = [doc['role']]
 
+    value = roles if roles else _ROLE_CACHE_NONE
+    local.set(cache_key, value, timeout=LOCAL_ROLE_CACHE_TTL)
     try:
-        cache.set(cache_key, roles if roles else _ROLE_CACHE_NONE, timeout=ROLE_CACHE_TTL)
+        cache.set(cache_key, value, timeout=ROLE_CACHE_TTL)
     except Exception:
         logger.exception('Could not cache roles for uid=%s', firebase_uid)
 

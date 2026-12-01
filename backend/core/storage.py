@@ -698,9 +698,12 @@ class SupabasePrivateStorage(Storage):
         """
         from django.core.cache import cache
 
+        from django.core.cache import caches
         cache_key = f'supabase:signed-url:{name}'
-        cached = cache.get(cache_key)
+        # Mémoire du processus d'abord (aucune commande Upstash), puis Redis.
+        cached = caches['local'].get(cache_key) or cache.get(cache_key)
         if cached:
+            caches['local'].set(cache_key, cached, 300)
             return cached
 
         url, key = _supabase_config()
@@ -721,6 +724,7 @@ class SupabasePrivateStorage(Storage):
         # Marge de 60 s : une URL servie juste avant l'expiration du cache
         # doit rester valable le temps que le navigateur la suive.
         cache.set(cache_key, signed, SIGNED_URL_TTL_SECONDS - 60)
+        caches['local'].set(cache_key, signed, 300)
         return signed
 
 

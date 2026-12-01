@@ -83,6 +83,12 @@ LOGGING = {
             'level': 'ERROR',
             'propagate': False,
         },
+        # Requêtes lentes (core.performance.SlowRequestLogMiddleware).
+        'performance': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
     },
 }
 
@@ -124,6 +130,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Logs des requêtes lentes / trop bavardes en SQL (core.performance).
+    'core.performance.SlowRequestLogMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -416,6 +424,14 @@ else:
             },
         }
     }
+# Cache en mémoire du processus, devant Redis pour les lectures très
+# fréquentes (rôles à chaque requête, liens signés des fichiers) : chaque
+# lecture Redis est une commande Upstash décomptée du quota gratuit.
+CACHES['local'] = {
+    'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    'LOCATION': 'sokens-local',
+    'OPTIONS': {'MAX_ENTRIES': 2000},
+}
 
 # Celery — broker and result backend share the same Redis instance as the
 # cache (different logical DBs would be overkill at this project's scale).

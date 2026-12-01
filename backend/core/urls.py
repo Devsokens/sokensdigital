@@ -33,6 +33,8 @@ from core.views import (
     health_check,
 )
 
+from core.performance import changes  # noqa: E402
+
 router = DefaultRouter()
 router.register('departments', DepartmentViewSet, basename='department')
 router.register('users', UserListView, basename='user')
@@ -43,6 +45,7 @@ router.register('attachments', DocumentAttachmentViewSet, basename='attachment')
 # Feature endpoints get added here as they're built, one at a time.
 urlpatterns = [
     path('health/', health_check, name='health-check'),
+    path('changes/', changes, name='changes'),
     path('cron/daily/', run_daily_jobs, name='cron-daily'),
     path('search/', global_search, name='global-search'),
     path('dashboard/', global_dashboard, name='global-dashboard'),

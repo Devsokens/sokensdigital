@@ -3,14 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
-/* Actualisation automatique, sans gêner l'utilisateur.
+/* Actualisation automatique, sans gêner l'utilisateur ni charger le serveur.
  *
- * 1. Données : un signal « app:refresh » est émis toutes les 30 s quand
- *    l'onglet est visible ET que l'utilisateur ne fait rien (pas de saisie
- *    en cours, aucune fenêtre ouverte, pas d'action depuis 20 s), et au
- *    retour sur l'onglet après une absence. Les écrans abonnés via
- *    useAutoRefresh() rechargent leurs données en arrière-plan, sans
- *    écran de chargement ni perte de filtres ou de défilement.
+ * 1. Données : toutes les 30 s (onglet visible), on demande au serveur sa
+ *    « version des données » — un simple compteur en mémoire, sans base de
+ *    données (backend core/performance.py). Le signal « app:refresh » n'est
+ *    émis QUE si elle a changé depuis le dernier chargement, et seulement
+ *    quand l'utilisateur ne fait rien (pas de saisie en cours, aucune fenêtre
+ *    ouverte, pas d'action depuis 20 s) ; sinon il attend qu'il ait fini.
+ *    Filet de sécurité : une actualisation au plus toutes les 10 min même
+ *    sans changement signalé, et au retour sur l'onglet après une absence.
+ *    Les écrans abonnés via useAutoRefresh() rechargent leurs données en
+ *    arrière-plan, sans écran de chargement ni perte de filtres.
  * 2. Nouvelle version : la version déployée est comparée à celle chargée
  *    (toutes les 5 min et au retour sur l'onglet). Si elle a changé : la
  *    page se recharge d'elle-même si l'onglet est caché, sinon un petit
@@ -20,6 +24,8 @@ import { RefreshCw } from "lucide-react";
 
 const REFRESH_EVENT = "app:refresh";
 const DATA_INTERVAL_MS = 30_000;
+const SAFETY_REFRESH_MS = 10 * 60_000;
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const VERSION_INTERVAL_MS = 5 * 60_000;
 const IDLE_AFTER_MS = 20_000;
 const CURRENT_BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
@@ -68,11 +74,36 @@ export function AutoRefresh() {
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
 
     let hiddenSince = 0;
-    const emit = () => window.dispatchEvent(new Event(REFRESH_EVENT));
+    let lastEmit = Date.now();
+    let dataVersion: string | null = null;
+    let refreshPending = false;
+    const emit = () => {
+      lastEmit = Date.now();
+      refreshPending = false;
+      window.dispatchEvent(new Event(REFRESH_EVENT));
+    };
 
-    const dataTimer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !userIsBusy()) emit();
+    // Réponse minuscule et gratuite côté serveur (ni base ni Redis).
+    async function checkDataVersion() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/changes/`, { cache: "no-store" });
+        if (!res.ok) return;
+        const { v } = (await res.json()) as { v?: string };
+        if (!v) return;
+        if (dataVersion !== null && v !== dataVersion) refreshPending = true;
+        dataVersion = v;
+      } catch {
+        /* serveur endormi ou hors ligne : on réessaiera */
+      }
+    }
+
+    const dataTimer = window.setInterval(async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      await checkDataVersion();
+      if (userIsBusy()) return;
+      if (refreshPending || Date.now() - lastEmit > SAFETY_REFRESH_MS) emit();
     }, DATA_INTERVAL_MS);
+    checkDataVersion();
 
     let reloadPending = false;
     async function checkVersion() {
