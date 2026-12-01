@@ -24,6 +24,11 @@ const API_ORIGIN = (() => {
   }
 })();
 
+// Fichiers sur Cloudflare R2 : bucket public (r2.dev ou sous-domaine du site,
+// NEXT_PUBLIC_FILES_ORIGIN) et liens signés du bucket privé.
+const FILES_ORIGIN = process.env.NEXT_PUBLIC_FILES_ORIGIN ?? "";
+const R2_SOURCES = ["https://*.r2.dev", "https://*.r2.cloudflarestorage.com", FILES_ORIGIN].filter(Boolean).join(" ");
+
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
@@ -32,8 +37,8 @@ const CSP_DIRECTIVES = [
   // next/font/google auto-heberge les fichiers au build, donc pas de gstatic.
   "font-src 'self' data:",
   // Cloudinary et Supabase Storage servent les visuels et les pieces jointes.
-  "img-src 'self' data: blob: https://res.cloudinary.com https://*.supabase.co",
-  "media-src 'self' https://res.cloudinary.com https://*.supabase.co",
+  `img-src 'self' data: blob: https://res.cloudinary.com https://*.supabase.co ${R2_SOURCES}`,
+  `media-src 'self' https://res.cloudinary.com https://*.supabase.co ${R2_SOURCES}`,
   [
     "connect-src 'self'",
     API_ORIGIN,
@@ -44,6 +49,7 @@ const CSP_DIRECTIVES = [
     "wss://*.firebaseio.com",
     "https://*.supabase.co",
     "wss://*.supabase.co",
+    R2_SOURCES,
     "https://*.ingest.sentry.io",
     "https://*.ingest.de.sentry.io",
     "https://*.ingest.us.sentry.io",
@@ -93,6 +99,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },
       { protocol: "https", hostname: "*.supabase.co" },
+      { protocol: "https", hostname: "*.r2.dev" },
+      ...(FILES_ORIGIN ? [{ protocol: "https" as const, hostname: new URL(FILES_ORIGIN).hostname }] : []),
     ],
   },
 

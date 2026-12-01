@@ -38,3 +38,4 @@ flake8
 nh3
 django-axes
 sentry-sdk[django]
+boto3==1.44.17

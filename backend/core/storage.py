@@ -334,9 +334,16 @@ def upload_file(file, folder: str) -> str:
 
 
 def _upload_bytes(data: bytes, content_type: str, extension: str, folder: str) -> str:
+    path = f'{folder}/{uuid.uuid4()}{extension}'
+    from core import r2
+    if r2.r2_enabled():
+        # Bucket public R2, servi par le CDN Cloudflare (bande passante gratuite).
+        key = f'{BUCKET_NAME}/{path}'
+        r2.put(r2.public_bucket(), key, data, content_type, cache_control=r2.IMMUTABLE_CACHE)
+        return r2.public_url(key)
+
     _ensure_bucket()
     url, key = _supabase_config()
-    path = f'{folder}/{uuid.uuid4()}{extension}'
 
     response = _session.post(
         f'{url}/storage/v1/object/{BUCKET_NAME}/{path}',
@@ -401,11 +408,16 @@ def _upload_to_private_bucket(bucket_name: str, data: bytes, content_type: str, 
     l'objet — jamais une URL. C'est à l'appelant de signer ensuite avec la
     durée qui convient à son usage (courte pour un justificatif ouvert dans
     la foulée, longue pour un avatar destiné à rester affiché des mois)."""
-    _ensure_bucket_private_generic(bucket_name)
-    url, key = _supabase_config()
-
     filename = f'{uuid.uuid4()}{extension}'
     path = f'{path_prefix}/{filename}' if path_prefix else filename
+
+    from core import r2
+    if r2.r2_enabled():
+        r2.put(r2.private_bucket(), r2.private_key(bucket_name, path), data, content_type)
+        return path
+
+    _ensure_bucket_private_generic(bucket_name)
+    url, key = _supabase_config()
 
     response = _session.post(
         f'{url}/storage/v1/object/{bucket_name}/{path}',
@@ -433,6 +445,10 @@ def _sign_private_url(bucket_name: str, path: str, ttl_seconds: int) -> str:
     jointe Firestore, document de demande de projet) — jamais re-signées à
     la lecture, donc rien à mettre en cache ici.
     """
+    from core import r2
+    if r2.r2_enabled():
+        return r2.presign(r2.private_bucket(), r2.private_key(bucket_name, path), ttl_seconds)
+
     url, key = _supabase_config()
     response = _session.post(
         f'{url}/storage/v1/object/sign/{bucket_name}/{path}',
@@ -622,6 +638,12 @@ class SupabasePrivateStorage(Storage):
     """
 
     def _open(self, name, mode='rb'):
+        from core import r2
+        if r2.r2_enabled():
+            try:
+                return File(io.BytesIO(r2.get(r2.private_bucket(), r2.private_key(PRIVATE_BUCKET_NAME, name))), name=name)
+            except Exception:
+                raise FileNotFoundError(name)
         url, key = _supabase_config()
         response = _session.get(
             f'{url}/storage/v1/object/{PRIVATE_BUCKET_NAME}/{name}',
@@ -633,15 +655,24 @@ class SupabasePrivateStorage(Storage):
         return File(io.BytesIO(response.content), name=name)
 
     def _save(self, name, content):
-        _ensure_private_bucket()
-        url, key = _supabase_config()
-
         # Le nom vient du fichier envoyé par l'utilisateur : on ne le
         # réutilise pas comme chemin. Un UUID écarte d'un coup la traversée
         # de répertoire, les collisions et l'écrasement d'une pièce
         # existante par un homonyme.
         extension = os.path.splitext(name)[1].lower()
         path = f'{uuid.uuid4()}{extension}'
+
+        from core import r2
+        if r2.r2_enabled():
+            content.seek(0)
+            r2.put(
+                r2.private_bucket(), r2.private_key(PRIVATE_BUCKET_NAME, path), content.read(),
+                _mime_for_extension(extension),
+            )
+            return path
+
+        _ensure_private_bucket()
+        url, key = _supabase_config()
 
         content.seek(0)
         response = _session.post(
@@ -665,6 +696,10 @@ class SupabasePrivateStorage(Storage):
         return path
 
     def delete(self, name):
+        from core import r2
+        if r2.r2_enabled():
+            r2.delete(r2.private_bucket(), r2.private_key(PRIVATE_BUCKET_NAME, name))
+            return
         url, key = _supabase_config()
         _session.delete(
             f'{url}/storage/v1/object/{PRIVATE_BUCKET_NAME}/{name}',
@@ -679,6 +714,9 @@ class SupabasePrivateStorage(Storage):
         return False
 
     def size(self, name):
+        from core import r2
+        if r2.r2_enabled():
+            return r2.size(r2.private_bucket(), r2.private_key(PRIVATE_BUCKET_NAME, name))
         url, key = _supabase_config()
         response = _session.head(
             f'{url}/storage/v1/object/{PRIVATE_BUCKET_NAME}/{name}',
@@ -696,9 +734,12 @@ class SupabasePrivateStorage(Storage):
         coutait dix allers-retours en serie, refaits a chaque rafraichissement
         de l'ecran. Le cache les ramene a un par fichier et par fenetre.
         """
-        from django.core.cache import cache
+        from core import r2
+        if r2.r2_enabled():
+            # Signature locale (aucun appel réseau) : pas besoin de cache.
+            return r2.presign(r2.private_bucket(), r2.private_key(PRIVATE_BUCKET_NAME, name), SIGNED_URL_TTL_SECONDS)
 
-        from django.core.cache import caches
+        from django.core.cache import cache, caches
         cache_key = f'supabase:signed-url:{name}'
         # Mémoire du processus d'abord (aucune commande Upstash), puis Redis.
         cached = caches['local'].get(cache_key) or cache.get(cache_key)
