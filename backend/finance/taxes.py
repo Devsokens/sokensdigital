@@ -125,6 +125,44 @@ def save_tax_list(taxes: list[dict], user=None, ip_address=None) -> list[str]:
     return changes
 
 
+def _same_taxes(obj, current) -> bool:
+    def norm(extras):
+        return [(str(t.get('name')), str(Decimal(str(t.get('percent') or 0)).normalize())) for t in (extras or [])]
+    return (
+        Decimal(obj.vat_rate or 0) == Decimal(current['vat_rate'] or 0)
+        and Decimal(obj.css_rate or 0) == Decimal(current['css_rate'] or 0)
+        and norm(obj.extra_taxes) == norm(current['extra_taxes'])
+    )
+
+
+def sync_stale_drafts() -> int:
+    """Brouillons (devis et factures) dont les taxes ne correspondent plus à
+    la liste en vigueur — par exemple créés avant un changement de taxes :
+    réalignés et recalculés. Appelé à la consultation des listes et fiches,
+    pour que le système et les documents affichent toujours les mêmes
+    montants."""
+    from finance.models import Invoice
+    from marketing.models import Quote
+    current = document_taxes()
+    count = 0
+    for quote in Quote.objects.filter(status=Quote.Status.BROUILLON):
+        if not _same_taxes(quote, current):
+            for key, value in current.items():
+                setattr(quote, key, value)
+            quote.save(update_fields=list(current.keys()))
+            quote.recalculate_totals()
+            count += 1
+    for invoice in Invoice.objects.filter(status=Invoice.Status.BROUILLON).select_related('client'):
+        keep_no_vat = invoice.client_id and not invoice.client.vat_subject
+        wanted = dict(current, vat_rate=invoice.vat_rate) if keep_no_vat else current
+        if not _same_taxes(invoice, wanted):
+            for key, value in wanted.items():
+                setattr(invoice, key, [dict(t) for t in value] if key == 'extra_taxes' else value)
+            invoice.save()
+            count += 1
+    return count
+
+
 def refresh_draft_quotes() -> int:
     """Applique les taxes en vigueur à tous les devis en BROUILLON et
     recalcule leurs totaux. Les devis envoyés, acceptés ou refusés gardent

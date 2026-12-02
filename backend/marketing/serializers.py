@@ -266,6 +266,9 @@ class QuoteSerializer(serializers.ModelSerializer):
             instance.lines.all().delete()
             for line_data in lines_data:
                 QuoteLine.objects.create(quote=instance, **line_data)
+        # Remise ou taxes modifiées sans toucher aux lignes : totaux recalculés
+        # (sinon le système garde l'ancien TTC alors que le document change).
+        instance.recalculate_totals()
         instance.refresh_from_db()
         return instance
 

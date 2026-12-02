@@ -895,6 +895,12 @@ class QuoteViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCommercialOwnerOrReadCollaborator]
 
     def get_queryset(self):
+        # Brouillons en retard sur la liste des taxes : réalignés avant
+        # affichage (système et documents affichent les mêmes montants).
+        if self.request.method == 'GET' and not getattr(self, '_taxes_synced', False):
+            from finance.taxes import sync_stale_drafts
+            sync_stale_drafts()
+            self._taxes_synced = True
         if getattr(self, 'swagger_fake_view', False):
             return Quote.objects.none()
         qs = Quote.objects.select_related('created_by', 'lead').prefetch_related('lines')

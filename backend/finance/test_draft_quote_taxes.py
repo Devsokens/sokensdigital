@@ -81,3 +81,30 @@ class DraftInvoiceAndCloneTaxesTests(DraftQuoteTaxesTests):
         self.assertEqual(clone.extra_taxes, [{'name': 'Taxe X', 'percent': '2'}])
         self.assertEqual(clone.css_rate, Decimal('0'))
         self.assertEqual(clone.total_ttc, Decimal('120000.00'))
+
+
+class StaleDraftAndDiscountTests(DraftQuoteTaxesTests):
+    def test_stale_draft_is_realigned_when_listed(self):
+        from core.constants import ROLE_SUPER_ADMIN
+        stale = self._quote()
+        # Brouillon créé avec d'anciennes taxes (avant un changement).
+        Quote.objects.filter(pk=stale.pk).update(vat_rate=Decimal('0.15'), total_ttc=Decimal('1'))
+        admin = User.objects.create(email='sa-stale@x.dev')
+        admin.roles.add(Role.objects.get_or_create(name=ROLE_SUPER_ADMIN)[0])
+        api = APIClient()
+        api.force_authenticate(user=admin)
+        body = api.get(f'/api/v1/marketing/quotes/{stale.pk}/').json()
+        self.assertEqual(Decimal(body['vat_rate']), Decimal('0.18'))
+        self.assertEqual(Decimal(body['total_ttc']), Decimal('119000.00'))
+
+    def test_discount_only_update_recalculates_ttc(self):
+        from core.constants import ROLE_SUPER_ADMIN
+        quote = self._quote()
+        admin = User.objects.create(email='sa-disc@x.dev')
+        admin.roles.add(Role.objects.get_or_create(name=ROLE_SUPER_ADMIN)[0])
+        api = APIClient()
+        api.force_authenticate(user=admin)
+        res = api.patch(f'/api/v1/marketing/quotes/{quote.pk}/', {'discount_amount': '10000'}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(Decimal(res.json()['total_ht']), Decimal('90000.00'))
+        self.assertEqual(Decimal(res.json()['total_ttc']), Decimal('107100.00'))

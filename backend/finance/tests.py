@@ -1128,6 +1128,9 @@ class InvoiceListPerfAndFlagsTests(__import__('rest_framework.test', fromlist=['
         user = User.objects.create(email='perf@x.dev')
         user.roles.add(Role.objects.get_or_create(name=ROLE_COMPTABLE)[0])
         api = APIClient(); api.force_authenticate(user=user)
+        # Paramètres des taxes déjà créés (lus à chaque liste, créés une fois).
+        from finance.models import FinanceSettings
+        FinanceSettings.load()
 
         def make(n):
             for i in range(n):

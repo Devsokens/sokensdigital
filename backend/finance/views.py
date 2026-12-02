@@ -599,6 +599,12 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsFinanceRole]
 
     def get_queryset(self):
+        # Brouillons en retard sur la liste des taxes : réalignés avant
+        # affichage (système et documents affichent les mêmes montants).
+        if self.request.method == 'GET' and not getattr(self, '_taxes_synced', False):
+            from finance.taxes import sync_stale_drafts
+            sync_stale_drafts()
+            self._taxes_synced = True
         # Une requête pour toute la liste : client, devis + lead (adresses
         # d'envoi), période d'abonnement, et le payé agrégé en SQL au lieu
         # d'un SUM par facture.

@@ -54,9 +54,9 @@ export type QuoteTaxSource = { vat_rate?: string; css_rate?: string; extra_taxes
  * `rate` en fraction (0.18 = 18 %). */
 export function quoteTaxes(quote: QuoteTaxSource | null | undefined, settings: Pick<QuoteSettings, "taxes"> | null | undefined) {
   const toRate = (percent: string) => (Number(String(percent).replace(",", ".")) || 0) / 100;
-  // Devis envoyé / accepté / refusé : ses taxes figées. Brouillon ou nouveau
-  // devis : la liste en vigueur (le serveur aligne les brouillons dessus).
-  if (quote && quote.vat_rate !== undefined && (quote as { status?: string }).status !== "BROUILLON") {
+  // Devis enregistré : ses propres taxes (le serveur aligne les brouillons sur
+  // la liste en vigueur) — mêmes montants que dans le système.
+  if (quote && quote.vat_rate !== undefined) {
     const list: { name: string; rate: number }[] = [];
     if (Number(quote.vat_rate)) list.push({ name: "TVA", rate: Number(quote.vat_rate) });
     if (Number(quote.css_rate)) list.push({ name: "CSS", rate: Number(quote.css_rate) });
