@@ -305,7 +305,7 @@ class Invoice(LoggedModel):
     issue_date = models.DateField(default=timezone.now)
     due_date = models.DateField(null=True, blank=True)
     amount_ht = models.DecimalField(max_digits=12, decimal_places=2)
-    vat_rate = models.DecimalField(max_digits=4, decimal_places=2, default=DEFAULT_VAT_RATE)
+    vat_rate = models.DecimalField(max_digits=4, decimal_places=3, default=DEFAULT_VAT_RATE)
     # TTC = HT + TPS + CSS. Montants de TPS et de CSS conservés tels
     # qu'émis (facture, écriture comptable et QR code fiscal concordent).
     vat_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
@@ -552,7 +552,7 @@ class FinanceSettings(models.Model):
     par le Comptable."""
 
     vat_rate = models.DecimalField(
-        max_digits=4, decimal_places=2, default=DEFAULT_VAT_RATE,
+        max_digits=4, decimal_places=3, default=DEFAULT_VAT_RATE,
         help_text='Taux TPS appliqué par défaut aux nouvelles factures (ex: 0.18 = 18%)',
     )
     css_rate = models.DecimalField(

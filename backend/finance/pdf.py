@@ -27,6 +27,12 @@ def _amount(value) -> str:
     return f'{amount:,.0f}'.replace(',', ' ')
 
 
+def _percent(value) -> str:
+    """Taux affiché sans zéros inutiles : 18, 9,5, 2,25."""
+    value = Decimal(str(value or 0)).normalize()
+    return f'{value:f}'.replace('.', ',')
+
+
 def _quantity(value) -> str:
     value = Decimal(str(value or 0))
     return f'{value.normalize():f}' if value == value.to_integral() else f'{value:.2f}'.replace('.', ',')
@@ -98,10 +104,10 @@ def render_invoice_html(invoice) -> str:
         'client_nif': (client.nif if client else '') or '',
         'client_vat_subject': client.vat_subject if client else True,
         'show_css': bool(invoice.css_rate),
-        'css_percent': _quantity(Decimal(invoice.css_rate or 0) * 100),
+        'css_percent': _percent(Decimal(invoice.css_rate or 0) * 100),
         'css_amount': f'{_amount(invoice.css_amount)} FCFA',
         'extra_taxes': [
-            {'name': t.get('name', ''), 'percent': _quantity(t.get('percent')), 'amount': f"{_amount(Decimal(str(t.get('amount') or 0)))} FCFA"}
+            {'name': t.get('name', ''), 'percent': _percent(t.get('percent')), 'amount': f"{_amount(Decimal(str(t.get('amount') or 0)))} FCFA"}
             for t in (invoice.extra_taxes or [])
         ],
         'qr_uri': qr_uri,
@@ -121,7 +127,7 @@ def render_invoice_html(invoice) -> str:
         'discount': f'{_amount(discount)} FCFA',
         'discount_reason': invoice.discount_reason,
         'show_vat': bool(invoice.vat_rate),
-        'vat_percent': _quantity(Decimal(invoice.vat_rate) * 100),
+        'vat_percent': _percent(Decimal(invoice.vat_rate) * 100),
         'amount_ht': f'{_amount(invoice.amount_ht)} FCFA',
         'vat_amount': f'{_amount(invoice.vat_amount)} FCFA',
         'amount_ttc': f'{_amount(invoice.amount_ttc)} FCFA',

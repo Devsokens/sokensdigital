@@ -465,7 +465,7 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
     # Finance pour être le même sur les devis, les factures et les contrats ;
     # visible et modifiable ici aussi.
     css_rate = serializers.DecimalField(max_digits=4, decimal_places=3, required=False)
-    vat_rate = serializers.DecimalField(max_digits=4, decimal_places=2, required=False)
+    vat_rate = serializers.DecimalField(max_digits=4, decimal_places=3, required=False)
     # Liste complète des taxes des devis et factures (ajouter, modifier,
     # supprimer) : [{name, percent}] — voir finance.taxes.
     taxes = serializers.ListField(child=serializers.DictField(), required=False)
@@ -483,7 +483,7 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         finance = FinanceSettings.load()
         data['css_rate'] = str(Decimal(finance.css_rate).quantize(Decimal('0.001')))
-        data['vat_rate'] = str(Decimal(finance.vat_rate).quantize(Decimal('0.01')))
+        data['vat_rate'] = str(Decimal(finance.vat_rate).quantize(Decimal('0.001')))
         from finance.taxes import tax_list
         data['taxes'] = tax_list(finance)
         return data

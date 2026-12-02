@@ -413,7 +413,7 @@ class Quote(LoggedModel):
     total_ht = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
     # CSS figée à la création du devis (taux des paramètres) : un devis
     # envoyé garde le montant annoncé au client. TTC = HT + TPS + CSS.
-    vat_rate = models.DecimalField(max_digits=4, decimal_places=2, default=DEFAULT_VAT_RATE)
+    vat_rate = models.DecimalField(max_digits=4, decimal_places=3, default=DEFAULT_VAT_RATE)
     css_rate = models.DecimalField(max_digits=4, decimal_places=3, default=DEFAULT_CSS_RATE)
     # Autres taxes de la liste des paramètres (hors TPS et CSS), figées à la
     # création comme les taux : [{name, percent}] — percent en %.

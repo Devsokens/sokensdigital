@@ -311,7 +311,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
               </label>
               <label className="block">
                 <span className={labelClass}>TPS (%)</span>
-                <input type="number" inputMode="decimal" min={0} max={100} value={vatPercent} onChange={(e) => setVatPercent(e.target.value)} className={inputClass} />
+                <input type="number" inputMode="decimal" step="0.1" min={0} max={100} value={vatPercent} onChange={(e) => setVatPercent(e.target.value)} className={inputClass} />
               </label>
               <label className="block">
                 <span className={labelClass}>CSS (%)</span>

@@ -78,7 +78,7 @@ class TaxListTests(APITestCase):
             [{'name': 'X', 'percent': '0'}],
             [{'name': 'X', 'percent': '150'}],
             [{'name': 'X', 'percent': '1'}, {'name': 'x', 'percent': '2'}],
-            [{'name': 'TPS', 'percent': '18.5'}],
+            [{'name': 'TPS', 'percent': '18.55'}],
         ):
             response = self.client_compta.patch(URL, {'taxes': taxes}, format='json')
             self.assertEqual(response.status_code, 400, taxes)
@@ -101,3 +101,17 @@ class TaxListTests(APITestCase):
             extra_taxes=quote.extra_taxes, lines=[{'description': 'Site', 'quantity': 1, 'unit_price': 100000}],
         )
         self.assertEqual(invoice.amount_ttc, Decimal('120000.00'))
+
+    def test_tps_accepts_one_decimal(self):
+        """TPS à 9,5 % : enregistrée au dixième, appliquée aux nouvelles factures."""
+        response = self.client_compta.patch(URL, {'taxes': [
+            {'name': 'TPS', 'percent': '9,5'}, {'name': 'CSS', 'percent': '1'},
+        ]}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(FinanceSettings.load().vat_rate, Decimal('0.095'))
+        self.assertIn({'name': 'TPS', 'percent': '9.5'}, response.json()['taxes'])
+        invoice = Invoice.objects.create(
+            client_name='Acme', **document_taxes(),
+            lines=[{'description': 'Site', 'quantity': 1, 'unit_price': 100000}],
+        )
+        self.assertEqual(invoice.amount_ttc, Decimal('110500.00'))  # + 9 500 TPS + 1 000 CSS

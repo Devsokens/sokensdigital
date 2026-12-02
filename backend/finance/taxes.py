@@ -77,11 +77,10 @@ def clean_tax_list(value) -> list[dict]:
             raise serializers.ValidationError(f'Le taux de « {name} » doit être compris entre 0 et 100 %.')
         if name == 'CSS' and percent / HUNDRED > MAX_CSS_RATE:
             raise serializers.ValidationError('Le taux de la CSS ne peut pas dépasser 20 %.')
-        # Précision des champs dédiés : TPS en % entiers, CSS au dixième.
-        if name == 'TPS' and percent != percent.to_integral_value():
-            raise serializers.ValidationError('Le taux de TPS s’exprime en pourcentage entier (ex. 18 %).')
-        if name == 'CSS' and (percent * 10) != (percent * 10).to_integral_value():
-            raise serializers.ValidationError('Le taux de la CSS s’exprime au dixième de pourcent près (ex. 1 % ou 1,5 %).')
+        # Précision des champs dédiés : TPS et CSS au dixième de pourcent
+        # (9,5 %), les autres taxes à deux décimales.
+        if name in SPECIAL and (percent * 10) != (percent * 10).to_integral_value():
+            raise serializers.ValidationError(f'Le taux de « {name} » s’exprime avec une décimale au plus (ex. 9,5 %).')
         if name not in SPECIAL and (percent * 100) != (percent * 100).to_integral_value():
             raise serializers.ValidationError(f'Le taux de « {name} » accepte au plus deux décimales.')
         cleaned.append({'name': name, 'percent': _percent_str(percent)})
