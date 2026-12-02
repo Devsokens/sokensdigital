@@ -50,3 +50,34 @@ class DraftQuoteTaxesTests(APITestCase):
         self.assertEqual(draft.extra_taxes, [])
         self.assertEqual(draft.css_rate, Decimal('0'))
         self.assertEqual(draft.total_ttc, Decimal('118000.00'))
+
+
+class DraftInvoiceAndCloneTaxesTests(DraftQuoteTaxesTests):
+    def test_draft_invoice_follows_list_and_validated_does_not(self):
+        from finance.models import Invoice
+        draft = Invoice.objects.create(client_name='D', amount_ht=Decimal('100000'), vat_rate=Decimal('0.18'), css_rate=Decimal('0.01'))
+        done = Invoice.objects.create(client_name='V', amount_ht=Decimal('100000'), vat_rate=Decimal('0.18'), css_rate=Decimal('0.01'),
+                                      status=Invoice.Status.VALIDEE)
+        self._set([{'name': 'TVA', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'}])
+        draft.refresh_from_db()
+        done.refresh_from_db()
+        self.assertEqual([t['name'] for t in draft.extra_taxes], ['Taxe X'])
+        self.assertEqual(draft.css_rate, Decimal('0'))
+        self.assertEqual(draft.amount_ttc, Decimal('120000.00'))
+        self.assertEqual(done.amount_ttc, Decimal('119000.00'))
+
+    def test_new_version_of_sent_quote_takes_current_taxes(self):
+        sent = self._quote()
+        Quote.objects.filter(pk=sent.pk).update(status=Quote.Status.ENVOYE)
+        self._set([{'name': 'TVA', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'}])
+        from core.constants import ROLE_SUPER_ADMIN
+        admin = User.objects.create(email='sa-clone@x.dev')
+        admin.roles.add(Role.objects.get_or_create(name=ROLE_SUPER_ADMIN)[0])
+        api = APIClient()
+        api.force_authenticate(user=admin)
+        res = api.post(f'/api/v1/marketing/quotes/{sent.pk}/clone/', {}, format='json')
+        self.assertIn(res.status_code, (200, 201), res.content)
+        clone = Quote.objects.get(pk=res.json()['id'])
+        self.assertEqual(clone.extra_taxes, [{'name': 'Taxe X', 'percent': '2'}])
+        self.assertEqual(clone.css_rate, Decimal('0'))
+        self.assertEqual(clone.total_ttc, Decimal('120000.00'))

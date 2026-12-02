@@ -322,19 +322,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        # Taux non précisés : ceux des paramètres Finance au moment de
-        # l'émission (ils restent ensuite figés sur la facture).
-        from finance.models import FinanceSettings
-        settings_obj = FinanceSettings.load()
-        if 'vat_rate' not in self.initial_data:
-            validated_data['vat_rate'] = settings_obj.vat_rate
-        if 'css_rate' not in self.initial_data:
-            validated_data['css_rate'] = settings_obj.css_rate
-        if 'extra_taxes' not in self.initial_data:
-            validated_data['extra_taxes'] = [
-                {'name': t['name'], 'percent': t['percent']}
-                for t in (settings_obj.extra_taxes or []) if t.get('enabled')
-            ]
+        # Taxes non précisées : la liste en vigueur (paramètres des
+        # documents). Un taux précisé sur la facture reste prioritaire.
+        from finance.taxes import document_taxes
+        current = document_taxes()
+        for key in ('vat_rate', 'css_rate', 'extra_taxes'):
+            if key not in self.initial_data:
+                validated_data[key] = current[key]
         return super().create(validated_data)
 
 

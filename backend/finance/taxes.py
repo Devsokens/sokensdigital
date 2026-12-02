@@ -129,6 +129,7 @@ def refresh_draft_quotes() -> int:
     """Applique les taxes en vigueur à tous les devis en BROUILLON et
     recalcule leurs totaux. Les devis envoyés, acceptés ou refusés gardent
     les taxes annoncées au client."""
+    from finance.models import Invoice
     from marketing.models import Quote
     current = document_taxes()
     count = 0
@@ -137,6 +138,17 @@ def refresh_draft_quotes() -> int:
             setattr(quote, key, value)
         quote.save(update_fields=list(current.keys()))
         quote.recalculate_totals()
+        count += 1
+    # Factures en brouillon : mêmes taxes ; Invoice.save recalcule TVA, CSS,
+    # autres taxes et TTC. Une facture validée ne change jamais.
+    for invoice in Invoice.objects.filter(status=Invoice.Status.BROUILLON).select_related('client'):
+        # Client non assujetti à la TVA : la facture reste sans TVA.
+        keep_no_vat = invoice.client_id and not invoice.client.vat_subject
+        for key, value in current.items():
+            if key == 'vat_rate' and keep_no_vat:
+                continue
+            setattr(invoice, key, [dict(t) for t in value] if key == 'extra_taxes' else value)
+        invoice.save()
         count += 1
     return count
 

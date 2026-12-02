@@ -1055,6 +1055,7 @@ class QuoteViewSet(viewsets.ModelViewSet):
     )
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def clone(self, request, pk=None):
+        from finance.taxes import document_taxes
         original = self.get_object()
         if not has_role(request.user, *OWN_PORTFOLIO_ROLES) or original.created_by_id != request.user.id:
             if not has_role(request.user, ROLE_SUPER_ADMIN):
@@ -1070,9 +1071,9 @@ class QuoteViewSet(viewsets.ModelViewSet):
             payment_terms=original.payment_terms,
             expiry_date=original.expiry_date,
             discount_amount=original.discount_amount,
-            vat_rate=original.vat_rate,
-            css_rate=original.css_rate,
-            extra_taxes=original.extra_taxes,
+            # Nouvelle version = brouillon : taxes en vigueur (une taxe ajoutée
+            # ou retirée depuis l'envoi est prise en compte).
+            **document_taxes(),
             parent_quote=original,
             version=original.version + 1,
         )
