@@ -327,7 +327,7 @@ class CanEditDocumentSettings(permissions.BasePermission):
     def has_permission(self, request, view):
         from core.permissions import is_gerant
         editors = (*COMMERCIAL_ROLES, *MARKETING_ROLES, *FINANCE_CONVERT_ROLES, ROLE_SUPER_ADMIN)
-        # Le gérant y règle les taux de TVA et de CSS (QuoteSettingsSerializer).
+        # Le gérant y règle les taux de TPS et de CSS (QuoteSettingsSerializer).
         if is_gerant(request.user):
             return True
         if request.method in permissions.SAFE_METHODS:

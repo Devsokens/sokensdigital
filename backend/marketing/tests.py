@@ -588,7 +588,7 @@ class QuoteViewSetTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertEqual(body['status'], 'BROUILLON')
-        # 10*500 + 5*200 = 6000 HT, TTC = 6000 * (1 + TVA 18 % + CSS 1 %) = 7140.00
+        # 10*500 + 5*200 = 6000 HT, TTC = 6000 * (1 + TPS 18 % + CSS 1 %) = 7140.00
         self.assertEqual(body['total_ht'], '6000.00')
         self.assertEqual(body['total_ttc'], '7140.00')
         self.assertTrue(body['quote_number'].startswith('DEV-'))
@@ -1856,7 +1856,7 @@ class QuotePdfSendTests(APITestCase):
         with _patch('core.mailer.send_mail', return_value=True) as fake_send:
             self.client_c.post(f'/api/v1/marketing/quotes/{self.quote.id}/send/', {}, format='json')
         body = fake_send.call_args[0][2]
-        self.assertIn('595\u202f000 FCFA', body)  # 500 000 HT + TVA 18 % + CSS 1 %
+        self.assertIn('595\u202f000 FCFA', body)  # 500 000 HT + TPS 18 % + CSS 1 %
         self.assertNotIn(',00', body)
         self.assertNotIn('.00', body)
 
@@ -1953,7 +1953,7 @@ class LeadDocumentsTests(APITestCase):
 
 
 class QuoteSettingsTaxRatesTests(APITestCase):
-    """TVA et CSS dans les paramètres des devis : gérant, comptabilité, Super-Admin."""
+    """TPS et CSS dans les paramètres des devis : gérant, comptabilité, Super-Admin."""
 
     def _client(self, role=None, gerant=False):
         user = User.objects.create(email=f'{role or "g"}{User.objects.count()}@x.dev', is_gerant=gerant)

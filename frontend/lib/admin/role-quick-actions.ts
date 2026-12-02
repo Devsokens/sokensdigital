@@ -78,7 +78,7 @@ export const ROLE_QUICK_ACTIONS: Record<AppRole, QuickAction[]> = {
     { label: "Facture", href: "/admin/finance/facturation", icon: Receipt },
     { label: "Rapprochement", href: "/admin/finance/rapprochement", icon: Landmark },
     { label: "Clôture", href: "/admin/finance/cloture", icon: Lock },
-    { label: "TVA", href: "/admin/finance/tva", icon: Percent },
+    { label: "TPS", href: "/admin/finance/tva", icon: Percent },
   ],
   CAISSIER: [
     { label: "Caisse", href: "/admin/finance/tresorerie", icon: Wallet },

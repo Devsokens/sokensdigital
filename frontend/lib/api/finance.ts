@@ -443,7 +443,7 @@ export interface TaxRates {
   updated_at?: string;
 }
 
-/** Taux de TVA et de CSS appliqués par défaut aux nouvelles factures. */
+/** Taux de TPS et de CSS appliqués par défaut aux nouvelles factures. */
 export function getTaxRates() {
   return apiFetch<TaxRates>("/api/v1/finance/settings/tax-rates/");
 }

@@ -506,7 +506,7 @@ function SupplierQuoteForm({ requests, suppliers, onSaved }: { requests: Procure
         </label>
       </div>
       <DocumentPicker label="Devis du fournisseur (obligatoire)" files={files} onChange={setFiles} />
-      <p className="text-xs text-neutral-400">TVA 18 % appliquée automatiquement.</p>
+      <p className="text-xs text-neutral-400">TPS 18 % appliquée automatiquement.</p>
       <div className="flex items-center justify-between pt-2">
         <SheetClose render={<Button type="button" variant="outline" className="rounded-full px-4">Annuler</Button>} />
         <Button type="submit" disabled={saving} className="rounded-full px-5">

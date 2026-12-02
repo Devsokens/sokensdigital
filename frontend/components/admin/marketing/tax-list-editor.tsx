@@ -34,7 +34,7 @@ export function TaxListEditor({
               value={tax.name}
               disabled={disabled}
               onChange={(e) => update(i, { name: e.target.value })}
-              placeholder="Nom (TVA, CSS, taxe communale…)"
+              placeholder="Nom (TPS, CSS, taxe communale…)"
               aria-label="Nom de la taxe"
               className={inputClass}
             />

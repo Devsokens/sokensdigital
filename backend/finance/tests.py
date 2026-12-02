@@ -657,14 +657,14 @@ class InvoiceViewSetTests(APITestCase):
             'client_name': 'Acme SARL', 'issue_date': '2026-07-15', 'amount_ht': '1000', 'vat_rate': '0.18',
         }, format='json')
         self.assertEqual(response.status_code, 201)
-        # HT 1000 + TVA 18 % (180) + CSS 1 % (10).
+        # HT 1000 + TPS 18 % (180) + CSS 1 % (10).
         self.assertEqual(Decimal(response.json()['amount_ttc']), Decimal('1190.00'))
         self.assertEqual(response.json()['status'], 'BROUILLON')
 
     def test_negative_vat_rate_is_refused(self):
         # Pentest du 24/09/2026 (F2) : un taux négatif faisait ressortir un
         # TTC très inférieur au HT (1 000 000 HT -> 10 000 TTC avec -0.99),
-        # sous-facturant le client et faussant la TVA collectée.
+        # sous-facturant le client et faussant la TPS collectée.
         response = self.client_comptable.post('/api/v1/finance/invoices/', {
             'client_name': 'Acme SARL', 'issue_date': '2026-07-15', 'amount_ht': '1000000', 'vat_rate': '-0.99',
         }, format='json')
@@ -699,7 +699,7 @@ class InvoiceViewSetTests(APITestCase):
         }, format='json')
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(Decimal(response.json()['amount_ht']), Decimal('15000.00'))
-        # Sans TVA, mais CSS 1 % : 15000 + 150.
+        # Sans TPS, mais CSS 1 % : 15000 + 150.
         self.assertEqual(Decimal(response.json()['amount_ttc']), Decimal('15150.00'))
         self.assertEqual(Decimal(response.json()['amount_paid']), Decimal('0'))
 
@@ -912,9 +912,9 @@ class TaxDeclarationViewSetTests(APITestCase):
         self.client_comptable.force_authenticate(user=self.comptable)
 
         self.period = AccountingPeriod.objects.create(label='2026-07', start_date='2026-07-01', end_date='2026-07-31')
-        vat_collected_account = Account.objects.create(code='4457', name='TVA collectée', account_class=Account.AccountClass.TVA)
-        vat_deductible_account = Account.objects.create(code='4456', name='TVA déductible', account_class=Account.AccountClass.TVA)
-        entry = JournalEntry.objects.create(period=self.period, journal_code='OD', date='2026-07-10', label='TVA', created_by=self.comptable)
+        vat_collected_account = Account.objects.create(code='4457', name='TPS collectée', account_class=Account.AccountClass.TPS)
+        vat_deductible_account = Account.objects.create(code='4456', name='TPS déductible', account_class=Account.AccountClass.TPS)
+        entry = JournalEntry.objects.create(period=self.period, journal_code='OD', date='2026-07-10', label='TPS', created_by=self.comptable)
         TransactionLine.objects.create(entry=entry, account=vat_collected_account, debit=Decimal('0'), credit=Decimal('180'))
         TransactionLine.objects.create(entry=entry, account=vat_deductible_account, debit=Decimal('50'), credit=Decimal('0'))
 
@@ -1053,7 +1053,7 @@ class PaymentAmountRulesTests(APITestCase):
         self.cfo.roles.add(Role.objects.get_or_create(name=ROLE_COMPTABLE)[0])
         self.client.force_authenticate(user=self.cfo)
 
-        # 1000 HT + TVA => amount_ttc calcule par le modele.
+        # 1000 HT + TPS => amount_ttc calcule par le modele.
         self.invoice = Invoice.objects.create(
             client_name='Acme SARL',
             issue_date=datetime.date(2026, 7, 15),

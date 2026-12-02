@@ -203,7 +203,7 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
   }
   const methods = (c.payment_methods ?? "").trim();
   scheduleText += methods ? `, ${methods}.` : ".";
-  // Taxes de la liste des paramètres des documents (TVA, CSS, autres).
+  // Taxes de la liste des paramètres des documents (TPS, CSS, autres).
   const taxNames = (settings.taxes ?? []).map((t) => `${t.name} ${num(String(t.percent).replace(",", "."))} %`).join(", ");
   const taxes = !taxNames
     ? "Les montants s’entendent hors taxes ; aucune taxe ne s’y ajoute à la date du présent contrat."

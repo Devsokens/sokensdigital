@@ -72,7 +72,7 @@ export function FinanceDashboard() {
                 </p>
                 <dl className="space-y-1 text-sm">
                   <div className="flex justify-between"><dt className="text-neutral-500">Montant HT</dt><dd className="text-neutral-900">{formatFcfa(t.amount_ht)}</dd></div>
-                  <div className="flex justify-between"><dt className="text-neutral-500">TVA</dt><dd className="text-neutral-900">{formatFcfa(t.vat)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-neutral-500">TPS</dt><dd className="text-neutral-900">{formatFcfa(t.vat)}</dd></div>
                   <div className="flex justify-between"><dt className="text-neutral-500">CSS</dt><dd className="text-neutral-900">{formatFcfa(t.css)}</dd></div>
                   {Object.entries(t.extra).map(([name, amount]) => (
                     <div key={name} className="flex justify-between"><dt className="text-neutral-500">{name}</dt><dd className="text-neutral-900">{formatFcfa(amount)}</dd></div>

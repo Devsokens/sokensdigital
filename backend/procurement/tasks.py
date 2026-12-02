@@ -49,7 +49,7 @@ def post_supplier_invoice_journal_entry(self, invoice_id):
     """
     Auto-poste JournalEntry quand facture fournisseur validée (status=VALIDATED).
     Comptabilité:
-      Débit: Achats (60x) + TVA déductible (4456)
+      Débit: Achats (60x) + TPS déductible (4456)
       Crédit: Fournisseur (401)
     """
     try:
@@ -75,8 +75,8 @@ def post_supplier_invoice_journal_entry(self, invoice_id):
         ]
         if vat_amount:
             account_vat_deductible = get_or_create_account(
-                settings.default_vat_deductible_account_code, 'TVA déductible', Account.AccountClass.TVA)
-            lines.append({'account': account_vat_deductible, 'label': f'TVA déductible {invoice.supplier.name}', 'debit': vat_amount, 'credit': Decimal('0')})
+                settings.default_vat_deductible_account_code, 'TPS déductible', Account.AccountClass.TPS)
+            lines.append({'account': account_vat_deductible, 'label': f'TPS déductible {invoice.supplier.name}', 'debit': vat_amount, 'credit': Decimal('0')})
         lines.append(
             {'account': account_supplier, 'label': f'Fournisseur {invoice.supplier.name}', 'debit': Decimal('0'), 'credit': invoice.amount_ttc}
         )

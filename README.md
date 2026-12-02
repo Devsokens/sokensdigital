@@ -88,8 +88,8 @@ Le menu de l'administration est filtré par modules de droits (permissions par d
 | Finance — Grand Livre (écritures équilibrées) | ✅ (plan comptable simplifié — voir §6.1) | ✅ `/admin/finance/grand-livre` |
 | Finance — Facturation (validation → écriture auto) | ✅ (PDF/email ⏳ — voir §6.2) | ✅ `/admin/finance/facturation` |
 | Finance — Rapprochement bancaire | ✅ (import de lignes déjà parsées, pas d'upload CSV brut — voir §6.4) | ✅ `/admin/finance/rapprochement` |
-| Finance — TVA (génération, signature CFO) | ✅ | ✅ `/admin/finance/tva` |
-| Finance — Export FEC | ✅ (simplifié, non certifié DGFiP — voir §6.6) | ✅ (bouton dans l'écran TVA) |
+| Finance — TPS (génération, signature CFO) | ✅ | ✅ `/admin/finance/tva` |
+| Finance — Export FEC | ✅ (simplifié, non certifié DGFiP — voir §6.6) | ✅ (bouton dans l'écran TPS) |
 | Finance — Dashboard (Analytique & Reporting) | ✅ (indicateurs simplifiés, mis en cache 5 min — voir §6.6) | ✅ `/admin/finance/dashboard` |
 | Finance — Versements partiels (Payment/PaymentReceipt) | ✅ (`invoices/{id}/payments/`, reçu PDF auto ; facture validée obligatoire) | ✅ fiche facture |
 | Finance — Suppression propre des factures / périodes comptables | ✅ (voir `docs/PARCOURS_ET_FONCTIONNALITES.md` §4 et §10) | ✅ |

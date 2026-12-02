@@ -111,7 +111,7 @@ MODULES = [
     ('facturation', 'Facturation', 'Finance & Comptabilité'),
     ('encaissements', 'Encaissements', 'Finance & Comptabilité'),
     ('rapprochement', 'Rapprochement bancaire', 'Finance & Comptabilité'),
-    ('tva', 'Fiscalité (TVA)', 'Finance & Comptabilité'),
+    ('tva', 'Fiscalité (TPS)', 'Finance & Comptabilité'),
     ('achats', 'Opérations d\'achats', 'Finance & Comptabilité'),
     ('tresorerie', 'Trésorerie (caisse & banque)', 'Finance & Comptabilité'),
     ('tickets', 'Tickets', 'Support Client'),

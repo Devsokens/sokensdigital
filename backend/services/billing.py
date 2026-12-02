@@ -1,7 +1,7 @@
 """Facture d'une période d'abonnement, dans le module Facture existant.
 
 Les prix de la grille sont TTC : on retrouve le HT avec les taux en vigueur
-(TVA, CSS et autres taxes actives des paramètres Finance), puis on ajuste
+(TPS, CSS et autres taxes actives des paramètres Finance), puis on ajuste
 au centime pour que le TTC de la facture soit exactement celui de l'offre."""
 from decimal import Decimal
 

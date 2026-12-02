@@ -2,7 +2,7 @@
 
 Chaque facture validée porte un QR code qui ouvre la page publique de
 vérification. Le lien contient le numéro de facture et une signature HMAC
-calculée sur les données fiscales (émetteur, client, date, montants HT, TVA,
+calculée sur les données fiscales (émetteur, client, date, montants HT, TPS,
 CSS, TTC) avec une clé connue du seul serveur :
 
 - non falsifiable : sans la clé, impossible de produire une signature

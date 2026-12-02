@@ -135,7 +135,7 @@ export const ADMIN_SECTIONS: NavSection[] = [
       { label: "Facturation", href: "/admin/finance/facturation", icon: Receipt, moduleKey: "facturation" },
       { label: "Encaissements", href: "/admin/finance/encaissements", icon: ArrowDownToLine, moduleKey: "encaissements" },
       { label: "Rapprochement bancaire", shortLabel: "Rappro.", href: "/admin/finance/rapprochement", icon: Landmark, moduleKey: "rapprochement", comingSoon: true },
-      { label: "Fiscalité (TVA)", shortLabel: "TVA", href: "/admin/finance/tva", icon: Percent, moduleKey: "tva" },
+      { label: "Fiscalité (TPS)", shortLabel: "TPS", href: "/admin/finance/tva", icon: Percent, moduleKey: "tva" },
       { label: "Opérations d'achats", shortLabel: "Achats", href: "/admin/finance/achats", icon: ShoppingCart, moduleKey: "achats" },
       // Tous les besoins des départements : validation signée Comptable puis Gérant.
       { label: "Décaissements", href: "/admin/finance/decaissements", icon: Banknote, moduleKey: "decaissements" },

@@ -256,7 +256,7 @@ SPECTACULAR_SETTINGS = {
         {'name': 'Marketing & Commercial', 'description': 'Leads, devis, CMS, réseaux sociaux.'},
         {
             'name': 'Finance & Comptabilité',
-            'description': 'Décaissements, clôture comptable, Grand Livre, facturation, rapprochement bancaire, TVA.',
+            'description': 'Décaissements, clôture comptable, Grand Livre, facturation, rapprochement bancaire, TPS.',
         },
     ],
     'SORT_OPERATIONS': False,

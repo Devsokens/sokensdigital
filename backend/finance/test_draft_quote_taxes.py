@@ -37,7 +37,7 @@ class DraftQuoteTaxesTests(APITestCase):
         Quote.objects.filter(pk=sent.pk).update(status=Quote.Status.ENVOYE)
         self.assertEqual(draft.total_ttc, Decimal('119000.00'))
 
-        self._set([{'name': 'TVA', 'percent': '18'}, {'name': 'CSS', 'percent': '1'}, {'name': 'Taxe communale', 'percent': '2.5'}])
+        self._set([{'name': 'TPS', 'percent': '18'}, {'name': 'CSS', 'percent': '1'}, {'name': 'Taxe communale', 'percent': '2.5'}])
         draft.refresh_from_db()
         sent.refresh_from_db()
         self.assertEqual(draft.extra_taxes, [{'name': 'Taxe communale', 'percent': '2.5'}])
@@ -45,7 +45,7 @@ class DraftQuoteTaxesTests(APITestCase):
         self.assertEqual(sent.extra_taxes, [])
         self.assertEqual(sent.total_ttc, Decimal('119000.00'))
 
-        self._set([{'name': 'TVA', 'percent': '18'}])  # CSS et taxe communale retirées
+        self._set([{'name': 'TPS', 'percent': '18'}])  # CSS et taxe communale retirées
         draft.refresh_from_db()
         self.assertEqual(draft.extra_taxes, [])
         self.assertEqual(draft.css_rate, Decimal('0'))
@@ -58,7 +58,7 @@ class DraftInvoiceAndCloneTaxesTests(DraftQuoteTaxesTests):
         draft = Invoice.objects.create(client_name='D', amount_ht=Decimal('100000'), vat_rate=Decimal('0.18'), css_rate=Decimal('0.01'))
         done = Invoice.objects.create(client_name='V', amount_ht=Decimal('100000'), vat_rate=Decimal('0.18'), css_rate=Decimal('0.01'),
                                       status=Invoice.Status.VALIDEE)
-        self._set([{'name': 'TVA', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'}])
+        self._set([{'name': 'TPS', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'}])
         draft.refresh_from_db()
         done.refresh_from_db()
         self.assertEqual([t['name'] for t in draft.extra_taxes], ['Taxe X'])
@@ -69,7 +69,7 @@ class DraftInvoiceAndCloneTaxesTests(DraftQuoteTaxesTests):
     def test_new_version_of_sent_quote_takes_current_taxes(self):
         sent = self._quote()
         Quote.objects.filter(pk=sent.pk).update(status=Quote.Status.ENVOYE)
-        self._set([{'name': 'TVA', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'}])
+        self._set([{'name': 'TPS', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'}])
         from core.constants import ROLE_SUPER_ADMIN
         admin = User.objects.create(email='sa-clone@x.dev')
         admin.roles.add(Role.objects.get_or_create(name=ROLE_SUPER_ADMIN)[0])

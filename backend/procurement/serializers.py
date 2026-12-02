@@ -88,7 +88,7 @@ class SupplierQuoteSerializer(serializers.ModelSerializer):
 
     def validate_vat_rate(self, value):
         if not (0 <= value <= 1):
-            raise serializers.ValidationError('Le taux de TVA doit être compris entre 0 et 1.')
+            raise serializers.ValidationError('Le taux de TPS doit être compris entre 0 et 1.')
         return value
 
 
@@ -129,5 +129,5 @@ class SupplierInvoiceSerializer(serializers.ModelSerializer):
 
     def validate_vat_rate(self, value):
         if not (0 <= value <= 1):
-            raise serializers.ValidationError('Le taux de TVA doit être compris entre 0 et 1.')
+            raise serializers.ValidationError('Le taux de TPS doit être compris entre 0 et 1.')
         return value

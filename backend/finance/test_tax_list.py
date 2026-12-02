@@ -30,17 +30,17 @@ class TaxListTests(APITestCase):
 
     def test_lists_current_taxes(self):
         taxes = self.client_compta.get(URL).json()['taxes']
-        self.assertEqual([t['name'] for t in taxes], ['TVA', 'CSS'])
+        self.assertEqual([t['name'] for t in taxes], ['TPS', 'CSS'])
 
     @patch('core.notifications.notify')
     def test_add_modify_and_remove_taxes(self, notify):
         response = self.client_compta.patch(URL, {'taxes': [
-            {'name': 'TVA', 'percent': '19'},
+            {'name': 'TPS', 'percent': '19'},
             {'name': 'Taxe communale', 'percent': '2,5'},
         ]}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['taxes'], [
-            {'name': 'TVA', 'percent': '19'}, {'name': 'Taxe communale', 'percent': '2.5'},
+            {'name': 'TPS', 'percent': '19'}, {'name': 'Taxe communale', 'percent': '2.5'},
         ])
         settings_obj = FinanceSettings.load()
         self.assertEqual(settings_obj.vat_rate, Decimal('0.19'))
@@ -51,7 +51,7 @@ class TaxListTests(APITestCase):
         self.assertIn(self.commercial.pk, recipients)
         self.assertNotIn(self.compta.pk, recipients)
         message = notify.call_args_list[0].kwargs['message']
-        self.assertIn('TVA : 18 % → 19 %', message)
+        self.assertIn('TPS : 18 % → 19 %', message)
         self.assertIn('Ajout : Taxe communale (2.5 %)', message)
         self.assertIn('Retrait : CSS (1 %)', message)
         self.assertTrue(AuditLog.objects.filter(action='TAXES_MODIFIEES').exists())
@@ -78,14 +78,14 @@ class TaxListTests(APITestCase):
             [{'name': 'X', 'percent': '0'}],
             [{'name': 'X', 'percent': '150'}],
             [{'name': 'X', 'percent': '1'}, {'name': 'x', 'percent': '2'}],
-            [{'name': 'TVA', 'percent': '18.5'}],
+            [{'name': 'TPS', 'percent': '18.5'}],
         ):
             response = self.client_compta.patch(URL, {'taxes': taxes}, format='json')
             self.assertEqual(response.status_code, 400, taxes)
 
     def test_new_quote_and_invoice_use_the_list(self):
         self.client_compta.patch(URL, {'taxes': [
-            {'name': 'TVA', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'},
+            {'name': 'TPS', 'percent': '18'}, {'name': 'Taxe X', 'percent': '2'},
         ]}, format='json')
         quote = Quote.objects.create(client_name='Acme', **document_taxes())
         QuoteLine.objects.create(quote=quote, service_title='Site', quantity=1, unit_price=Decimal('100000'))

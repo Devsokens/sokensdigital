@@ -582,7 +582,7 @@ export interface QuoteSettings {
   /** Taux en vigueur (décimaux, ex. 0.18 / 0.01), partagés devis/factures/contrats. */
   vat_rate?: string;
   css_rate?: string;
-  /** Liste complète des taxes (TVA, CSS, autres) : ajouter, modifier, supprimer. */
+  /** Liste complète des taxes (TPS, CSS, autres) : ajouter, modifier, supprimer. */
   taxes?: DocumentTax[];
 }
 
@@ -907,7 +907,7 @@ export interface AccountingPeriod {
   created_at: string;
 }
 
-export type AccountClass = "ACTIF" | "PASSIF" | "CHARGE" | "PRODUIT" | "TVA";
+export type AccountClass = "ACTIF" | "PASSIF" | "CHARGE" | "PRODUIT" | "TPS";
 
 export interface Account {
   id: string;
@@ -973,7 +973,7 @@ export interface Invoice {
   /** Contribution Spéciale de Solidarité (taux décimal, 0.01 = 1 %). */
   css_rate?: string;
   css_amount?: string;
-  /** Autres taxes (en plus de la TVA et de la CSS), taux en %. */
+  /** Autres taxes (en plus de la TPS et de la CSS), taux en %. */
   extra_taxes?: InvoiceExtraTax[];
   amount_ttc: string;
   /** Versements reçus ou enregistrés. */

@@ -216,7 +216,7 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
         )
     methods = (c.get('payment_methods') or '').strip()
     schedule_text += f', {methods}.' if methods else '.'
-    # Taxes de la liste des paramètres des documents (TVA, CSS, autres).
+    # Taxes de la liste des paramètres des documents (TPS, CSS, autres).
     tax_names = ', '.join(f"{t['name']} {_number(t['percent'])} %" for t in (settings.get('taxes') or []))
     if not tax_names:
         taxes = 'Les montants s’entendent hors taxes ; aucune taxe ne s’y ajoute à la date du présent contrat.'

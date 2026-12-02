@@ -26,9 +26,9 @@ class Client(LoggedModel):
     sector = models.CharField(max_length=255, blank=True)
     address = models.TextField(blank=True)
     # Identification fiscale imprimée sur les factures : NIF du client
-    # lorsqu'il est assujetti à la TVA.
+    # lorsqu'il est assujetti à la TPS.
     nif = models.CharField('NIF', max_length=50, blank=True)
-    vat_subject = models.BooleanField('Assujetti à la TVA', default=True)
+    vat_subject = models.BooleanField('Assujetti à la TPS', default=True)
     city = models.CharField(max_length=100, blank=True)
     postal_code = models.CharField(max_length=20, blank=True)
     country = models.CharField(max_length=100, blank=True)

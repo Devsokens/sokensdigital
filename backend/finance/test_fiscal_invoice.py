@@ -40,7 +40,7 @@ class FiscalInvoiceTests(APITestCase):
 
     def test_pdf_html_has_mandatory_mentions(self):
         html = render_invoice_html(self.invoice)
-        for needle in ('NIF : 123456A', 'BP 123', 'CSS 1 %', 'TVA 18 %', 'QR code fiscal', self.invoice.invoice_number, 'XAF'):
+        for needle in ('NIF : 123456A', 'BP 123', 'CSS 1 %', 'TPS 18 %', 'QR code fiscal', self.invoice.invoice_number, 'XAF'):
             self.assertIn(needle, html)
         self.assertIn('data:image/svg+xml', html)
 

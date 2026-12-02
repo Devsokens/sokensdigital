@@ -1,4 +1,4 @@
-"""Autres taxes des factures, en plus de la TVA et de la CSS."""
+"""Autres taxes des factures, en plus de la TPS et de la CSS."""
 from decimal import Decimal
 
 from rest_framework.test import APIClient, APITestCase
@@ -33,7 +33,7 @@ class ExtraTaxesTests(APITestCase):
 
     def test_vat_and_css_cannot_be_duplicated(self):
         response = self.df.patch('/api/v1/finance/settings/tax-rates/', {
-            'extra_taxes': [{'name': 'TVA', 'percent': '18'}],
+            'extra_taxes': [{'name': 'TPS', 'percent': '18'}],
         }, format='json')
         self.assertEqual(response.status_code, 400)
 
@@ -51,7 +51,7 @@ class ExtraTaxesTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
         self.assertEqual([t['name'] for t in body['extra_taxes']], ['Taxe A'])
-        # HT 100 000 + TVA 18 000 + CSS 1 000 + Taxe A 2 000
+        # HT 100 000 + TPS 18 000 + CSS 1 000 + Taxe A 2 000
         self.assertEqual(Decimal(body['amount_ttc']), Decimal('121000.00'))
         self.assertIn('Taxe A 2 %', render_invoice_html(Invoice.objects.get(pk=body['id'])))
 

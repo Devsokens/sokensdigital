@@ -49,7 +49,7 @@ function quantity(value: string) {
 }
 
 /** Mêmes calculs que le serveur : HT = lignes − réduction,
- * TTC = HT + TVA + CSS (Contribution Spéciale de Solidarité, 1 % par défaut). */
+ * TTC = HT + TPS + CSS (Contribution Spéciale de Solidarité, 1 % par défaut). */
 export function invoiceTotals(
   lines: InvoiceLine[],
   discount: number,
@@ -186,7 +186,7 @@ export function InvoiceDocument({
                   </tr>
                   <tr className="text-[10.5px]">
                     <td className="px-2.5 py-0.5 text-right tracking-wide text-neutral-500 uppercase">
-                      TVA {Math.round(invoice.vat_rate * 1000) / 10} %
+                      TPS {Math.round(invoice.vat_rate * 1000) / 10} %
                     </td>
                     <td className="px-2.5 py-0.5 text-right whitespace-nowrap">{amount(totals.vat)} FCFA</td>
                   </tr>
@@ -257,7 +257,7 @@ export function InvoiceDocument({
             </p>
             {fiscal?.verification_url && <p className="break-all">{fiscal.verification_url}</p>}
             <p>
-              Montants exprimés en francs CFA (XAF). TVA {pct(invoice.vat_rate)} %
+              Montants exprimés en francs CFA (XAF). TPS {pct(invoice.vat_rate)} %
               {cssRate > 0 && ` et CSS ${pct(cssRate)} % (Contribution Spéciale de Solidarité)`}
               {totals.extras.map((t) => `, ${t.name} ${String(Number(t.percent)).replace(".", ",")} %`).join("")} calculées sur le montant hors taxes.{" "}
               {invoice.due_date ? `Paiement à régler au plus tard le ${frDate(invoice.due_date)}.` : "Paiement à réception de facture."} Tout retard de

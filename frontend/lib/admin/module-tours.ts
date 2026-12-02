@@ -147,7 +147,7 @@ export const MODULE_TOURS: ModuleTourEntry[] = [
     key: "module-finance-tva",
     route: "/admin/finance/tva",
     title: "Générer une déclaration",
-    description: "Génère une déclaration de TVA en brouillon à partir des écritures d'une période comptable.",
+    description: "Génère une déclaration de TPS en brouillon à partir des écritures d'une période comptable.",
     placement: "bottom-end",
   },
 ];

@@ -27,7 +27,7 @@ def current_css_rate() -> Decimal:
 
 
 def current_vat_rate() -> Decimal:
-    """Taux de TVA en vigueur (mêmes paramètres)."""
+    """Taux de TPS en vigueur (mêmes paramètres)."""
     from finance.models import FinanceSettings
     return FinanceSettings.load().vat_rate
 
@@ -412,10 +412,10 @@ class Quote(LoggedModel):
     discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'))
     total_ht = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
     # CSS figée à la création du devis (taux des paramètres) : un devis
-    # envoyé garde le montant annoncé au client. TTC = HT + TVA + CSS.
+    # envoyé garde le montant annoncé au client. TTC = HT + TPS + CSS.
     vat_rate = models.DecimalField(max_digits=4, decimal_places=2, default=DEFAULT_VAT_RATE)
     css_rate = models.DecimalField(max_digits=4, decimal_places=3, default=DEFAULT_CSS_RATE)
-    # Autres taxes de la liste des paramètres (hors TVA et CSS), figées à la
+    # Autres taxes de la liste des paramètres (hors TPS et CSS), figées à la
     # création comme les taux : [{name, percent}] — percent en %.
     extra_taxes = models.JSONField(default=list, blank=True)
     total_ttc = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
@@ -484,14 +484,14 @@ class Quote(LoggedModel):
         self.save(update_fields=['total_ht', 'total_ttc'])
 
     def total_tax_rate(self) -> Decimal:
-        """TVA + CSS + autres taxes, en fraction (0.19 = 19 %)."""
+        """TPS + CSS + autres taxes, en fraction (0.19 = 19 %)."""
         extra = sum((Decimal(str(t.get('percent') or 0)) for t in (self.extra_taxes or [])), Decimal('0')) / 100
         return Decimal(self.vat_rate or 0) + Decimal(self.css_rate or 0) + extra
 
     def tax_lines(self, base: Decimal) -> list[dict]:
-        """[{name, percent, amount}] sur une base HT : TVA, CSS, autres."""
+        """[{name, percent, amount}] sur une base HT : TPS, CSS, autres."""
         lines = []
-        for name, rate in (('TVA', self.vat_rate), ('CSS', self.css_rate)):
+        for name, rate in (('TPS', self.vat_rate), ('CSS', self.css_rate)):
             if rate:
                 lines.append({'name': name, 'percent': Decimal(rate) * 100, 'amount': base * Decimal(rate)})
         for tax in self.extra_taxes or []:
@@ -878,7 +878,7 @@ class QuoteSettings(LoggedModel):
         TTC = 'TTC', 'Toutes taxes comprises'
 
     # Montant mis en avant sur le devis (formulaire, aperçu, PDF, mail) :
-    # TTC (TVA comprise) ou HT (sans TVA).
+    # TTC (TPS comprise) ou HT (sans TPS).
     amount_basis = models.CharField(max_length=3, choices=AmountBasis.choices, default=AmountBasis.TTC)
 
     def __str__(self):

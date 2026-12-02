@@ -49,7 +49,7 @@ export const QUOTE_PAGE_COUNT = 3;
 /** Champs de taxes d'un devis enregistré (absents sur un brouillon non créé). */
 export type QuoteTaxSource = { vat_rate?: string; css_rate?: string; extra_taxes?: DocumentTax[] };
 
-/** Taxes d'un devis : celles figées à sa création (TVA, CSS, autres), ou,
+/** Taxes d'un devis : celles figées à sa création (TPS, CSS, autres), ou,
  * pour un devis pas encore enregistré, la liste des paramètres.
  * `rate` en fraction (0.18 = 18 %). */
 export function quoteTaxes(quote: QuoteTaxSource | null | undefined, settings: Pick<QuoteSettings, "taxes"> | null | undefined) {
@@ -58,7 +58,7 @@ export function quoteTaxes(quote: QuoteTaxSource | null | undefined, settings: P
   // la liste en vigueur) — mêmes montants que dans le système.
   if (quote && quote.vat_rate !== undefined) {
     const list: { name: string; rate: number }[] = [];
-    if (Number(quote.vat_rate)) list.push({ name: "TVA", rate: Number(quote.vat_rate) });
+    if (Number(quote.vat_rate)) list.push({ name: "TPS", rate: Number(quote.vat_rate) });
     if (Number(quote.css_rate)) list.push({ name: "CSS", rate: Number(quote.css_rate) });
     for (const t of quote.extra_taxes ?? []) list.push({ name: t.name, rate: toRate(t.percent) });
     return list;

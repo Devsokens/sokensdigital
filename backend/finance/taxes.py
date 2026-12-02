@@ -1,15 +1,15 @@
 """Liste des taxes des devis et factures : une seule liste, réglable dans les
 paramètres des documents (ajouter, modifier, supprimer une taxe).
 
-Stockage (finance.FinanceSettings) : la TVA et la CSS gardent leurs champs
-propres (vat_rate, css_rate) parce que la déclaration de TVA, les écritures
+Stockage (finance.FinanceSettings) : la TPS et la CSS gardent leurs champs
+propres (vat_rate, css_rate) parce que la déclaration de TPS, les écritures
 comptables et le QR code fiscal s'appuient dessus ; toutes les autres taxes
 vont dans extra_taxes. Vu de l'utilisateur, c'est une seule liste :
 
-    [{'name': 'TVA', 'percent': '18'}, {'name': 'CSS', 'percent': '1'},
+    [{'name': 'TPS', 'percent': '18'}, {'name': 'CSS', 'percent': '1'},
      {'name': 'Taxe communale', 'percent': '2'}]
 
-Supprimer la TVA ou la CSS met son taux à 0 (elle n'apparaît plus sur les
+Supprimer la TPS ou la CSS met son taux à 0 (elle n'apparaît plus sur les
 nouveaux documents) ; la rajouter lui redonne un taux. Les devis en
 BROUILLON suivent automatiquement la liste (refresh_draft_quotes) ; les
 devis envoyés et les factures émises gardent les taxes de leur émission.
@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from rest_framework import serializers
 
 HUNDRED = Decimal('100')
-SPECIAL = ('TVA', 'CSS')
+SPECIAL = ('TPS', 'CSS')
 
 
 def _percent_str(value: Decimal) -> str:
@@ -30,12 +30,12 @@ def _percent_str(value: Decimal) -> str:
 
 
 def tax_list(settings_obj=None) -> list[dict]:
-    """Taxes en vigueur, dans l'ordre : TVA, CSS, puis les autres."""
+    """Taxes en vigueur, dans l'ordre : TPS, CSS, puis les autres."""
     from finance.models import FinanceSettings
     settings_obj = settings_obj or FinanceSettings.load()
     taxes = []
     if settings_obj.vat_rate:
-        taxes.append({'name': 'TVA', 'percent': _percent_str(Decimal(settings_obj.vat_rate) * HUNDRED)})
+        taxes.append({'name': 'TPS', 'percent': _percent_str(Decimal(settings_obj.vat_rate) * HUNDRED)})
     if settings_obj.css_rate:
         taxes.append({'name': 'CSS', 'percent': _percent_str(Decimal(settings_obj.css_rate) * HUNDRED)})
     for tax in settings_obj.extra_taxes or []:
@@ -45,7 +45,7 @@ def tax_list(settings_obj=None) -> list[dict]:
 
 
 def extra_taxes_of(taxes: list[dict]) -> list[dict]:
-    """Les taxes autres que la TVA et la CSS, au format des documents."""
+    """Les taxes autres que la TPS et la CSS, au format des documents."""
     return [{'name': t['name'], 'percent': t['percent']} for t in taxes if t['name'].upper() not in SPECIAL]
 
 
@@ -62,6 +62,8 @@ def clean_tax_list(value) -> list[dict]:
         name = ' '.join(str(tax.get('name') or '').split())[:60]
         if not name:
             raise serializers.ValidationError('Chaque taxe doit avoir un nom.')
+        if name.upper() == 'TVA':  # ancien libellé : c'est la TPS
+            name = 'TPS'
         if name.upper() in SPECIAL:
             name = name.upper()
         if name.lower() in names:
@@ -75,9 +77,9 @@ def clean_tax_list(value) -> list[dict]:
             raise serializers.ValidationError(f'Le taux de « {name} » doit être compris entre 0 et 100 %.')
         if name == 'CSS' and percent / HUNDRED > MAX_CSS_RATE:
             raise serializers.ValidationError('Le taux de la CSS ne peut pas dépasser 20 %.')
-        # Précision des champs dédiés : TVA en % entiers, CSS au dixième.
-        if name == 'TVA' and percent != percent.to_integral_value():
-            raise serializers.ValidationError('Le taux de TVA s’exprime en pourcentage entier (ex. 18 %).')
+        # Précision des champs dédiés : TPS en % entiers, CSS au dixième.
+        if name == 'TPS' and percent != percent.to_integral_value():
+            raise serializers.ValidationError('Le taux de TPS s’exprime en pourcentage entier (ex. 18 %).')
         if name == 'CSS' and (percent * 10) != (percent * 10).to_integral_value():
             raise serializers.ValidationError('Le taux de la CSS s’exprime au dixième de pourcent près (ex. 1 % ou 1,5 %).')
         if name not in SPECIAL and (percent * 100) != (percent * 100).to_integral_value():
@@ -87,7 +89,7 @@ def clean_tax_list(value) -> list[dict]:
 
 
 def describe_changes(before: list[dict], after: list[dict]) -> list[str]:
-    """« TVA : 18 % → 19 % », « Ajout : Taxe X (2 %) », « Retrait : CSS (1 %) »."""
+    """« TPS : 18 % → 19 % », « Ajout : Taxe X (2 %) », « Retrait : CSS (1 %) »."""
     old = {t['name']: t['percent'] for t in before}
     new = {t['name']: t['percent'] for t in after}
     changes = []
@@ -110,7 +112,7 @@ def save_tax_list(taxes: list[dict], user=None, ip_address=None) -> list[str]:
     before = tax_list(settings_obj)
 
     by_name = {t['name']: Decimal(t['percent']) for t in taxes}
-    settings_obj.vat_rate = by_name.get('TVA', Decimal('0')) / HUNDRED
+    settings_obj.vat_rate = by_name.get('TPS', Decimal('0')) / HUNDRED
     settings_obj.css_rate = by_name.get('CSS', Decimal('0')) / HUNDRED
     settings_obj.extra_taxes = [{**t, 'enabled': True} for t in extra_taxes_of(taxes)]
     settings_obj.save()
@@ -177,10 +179,10 @@ def refresh_draft_quotes() -> int:
         quote.save(update_fields=list(current.keys()))
         quote.recalculate_totals()
         count += 1
-    # Factures en brouillon : mêmes taxes ; Invoice.save recalcule TVA, CSS,
+    # Factures en brouillon : mêmes taxes ; Invoice.save recalcule TPS, CSS,
     # autres taxes et TTC. Une facture validée ne change jamais.
     for invoice in Invoice.objects.filter(status=Invoice.Status.BROUILLON).select_related('client'):
-        # Client non assujetti à la TVA : la facture reste sans TVA.
+        # Client non assujetti à la TPS : la facture reste sans TPS.
         keep_no_vat = invoice.client_id and not invoice.client.vat_subject
         for key, value in current.items():
             if key == 'vat_rate' and keep_no_vat:

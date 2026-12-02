@@ -365,7 +365,7 @@ function StampUploadField({ value, onChange }: { value: string; onChange: (url: 
  * cachet / signature, moyens de paiement… Aussi ouvert depuis la Facturation. */
 export function QuoteSettingsForm({ onSaved }: { onSaved: () => void }) {
   const [settings, setSettings] = useState<QuoteSettings | null>(null);
-  // Taux de TVA et de CSS : gérant, comptabilité et Super-Admin.
+  // Taux de TPS et de CSS : gérant, comptabilité et Super-Admin.
   const { profile: me } = useAuth();
   const myRoles = profileRoles(me);
   const isGerant = useIsGerant();
@@ -420,7 +420,7 @@ export function QuoteSettingsForm({ onSaved }: { onSaved: () => void }) {
     setError(null);
     setSaving(true);
     try {
-      // Les taux passent désormais par la liste des taxes (TVA et CSS comprises).
+      // Les taux passent désormais par la liste des taxes (TPS et CSS comprises).
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { vat_rate, css_rate, taxes, ...rest } = settings;
       const cleaned = (taxes ?? [])

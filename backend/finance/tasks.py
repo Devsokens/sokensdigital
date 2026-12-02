@@ -181,9 +181,9 @@ def post_invoice_journal_entry(invoice_id: str):
         entry=entry,
         account_id=Account.objects.get_or_create(
             code=settings.default_vat_collected_account_code,
-            defaults={'name': 'TVA Collectée', 'account_class': Account.AccountClass.TVA}
+            defaults={'name': 'TPS Collectée', 'account_class': Account.AccountClass.TPS}
         )[0].id,
-        label=f'TVA {invoice.vat_rate*100:.0f}%',
+        label=f'TPS {invoice.vat_rate*100:.0f}%',
         credit=vat_amount,
     )
 
@@ -192,7 +192,7 @@ def post_invoice_journal_entry(invoice_id: str):
             entry=entry,
             account_id=Account.objects.get_or_create(
                 code=settings.default_css_collected_account_code or '4478',
-                defaults={'name': 'CSS collectée', 'account_class': Account.AccountClass.TVA},
+                defaults={'name': 'CSS collectée', 'account_class': Account.AccountClass.TPS},
             )[0].id,
             label=f'CSS {invoice.css_rate*100:.0f}%',
             credit=invoice.css_amount,
@@ -205,7 +205,7 @@ def post_invoice_journal_entry(invoice_id: str):
                 entry=entry,
                 account_id=Account.objects.get_or_create(
                     code=settings.default_other_taxes_account_code or '447',
-                    defaults={'name': 'État, autres impôts et taxes', 'account_class': Account.AccountClass.TVA},
+                    defaults={'name': 'État, autres impôts et taxes', 'account_class': Account.AccountClass.TPS},
                 )[0].id,
                 label=f"{tax.get('name', 'Taxe')} {tax.get('percent')}%",
                 credit=amount,

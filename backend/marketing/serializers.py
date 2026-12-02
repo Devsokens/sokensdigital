@@ -501,7 +501,7 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
     def validate_vat_rate(self, value):
         from finance.models import MAX_VAT_RATE
         if not (0 <= value <= MAX_VAT_RATE):
-            raise serializers.ValidationError('Le taux de TVA doit être compris entre 0 et 100 %.')
+            raise serializers.ValidationError('Le taux de TPS doit être compris entre 0 et 100 %.')
         return value
 
     def update(self, instance, validated_data):
@@ -514,9 +514,9 @@ class QuoteSettingsSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'taxes': 'Les taxes sont modifiables par le gérant, la comptabilité et les Super-Admins.'})
         instance = super().update(instance, validated_data)
         if taxes is None and rates:
-            # Ancien format (taux de TVA / CSS seuls) : converti en liste.
-            taxes = [t for t in tax_list() if t['name'] not in ('TVA', 'CSS')]
-            for name, key in (('TVA', 'vat_rate'), ('CSS', 'css_rate')):
+            # Ancien format (taux de TPS / CSS seuls) : converti en liste.
+            taxes = [t for t in tax_list() if t['name'] not in ('TPS', 'CSS')]
+            for name, key in (('TPS', 'vat_rate'), ('CSS', 'css_rate')):
                 value = rates.get(key)
                 if value is None:
                     current = next((t for t in tax_list() if t['name'] == name), None)

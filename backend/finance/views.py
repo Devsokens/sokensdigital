@@ -141,7 +141,7 @@ def _notify_besoin_requester(disbursement):
 
 
 # Un encaissement suppose une facture validée : la validation passe
-# l'écriture des ventes (411/706/TVA/CSS) ; encaisser un brouillon laissait
+# l'écriture des ventes (411/706/TPS/CSS) ; encaisser un brouillon laissait
 # une facture payée sans écriture.
 VALIDATE_BEFORE_PAYMENT = "Validez d'abord la facture (écriture comptable) avant d'enregistrer un paiement."
 
@@ -705,7 +705,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 'css_rate': str(FinanceSettings.load().css_rate),
                 'extra_taxes': FinanceSettings.load().extra_taxes or [],
             },
-            # Liste complète (TVA, CSS, autres) telle qu'affichée dans les paramètres.
+            # Liste complète (TPS, CSS, autres) telle qu'affichée dans les paramètres.
             'taxes': tax_list(),
             'quotes': quote_options,
         })
@@ -912,7 +912,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
 
         client_account, _ = Account.objects.get_or_create(code='411', defaults={'name': 'Clients', 'account_class': Account.AccountClass.ACTIF})
         sales_account, _ = Account.objects.get_or_create(code='706', defaults={'name': 'Prestations de services', 'account_class': Account.AccountClass.PRODUIT})
-        vat_account, _ = Account.objects.get_or_create(code='4457', defaults={'name': 'TVA collectée', 'account_class': Account.AccountClass.TVA})
+        vat_account, _ = Account.objects.get_or_create(code='4457', defaults={'name': 'TPS collectée', 'account_class': Account.AccountClass.TPS})
         vat_amount = invoice.vat_amount
         css_amount = invoice.css_amount
 
@@ -928,7 +928,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         if css_amount:
             # Contribution Spéciale de Solidarité collectée, reversée à l'État.
             css_code = FinanceSettings.load().default_css_collected_account_code or '4478'
-            css_account, _ = Account.objects.get_or_create(code=css_code, defaults={'name': 'CSS collectée', 'account_class': Account.AccountClass.TVA})
+            css_account, _ = Account.objects.get_or_create(code=css_code, defaults={'name': 'CSS collectée', 'account_class': Account.AccountClass.TPS})
             TransactionLine.objects.create(entry=entry, account=css_account, label=f'CSS {invoice.invoice_number}', debit=Decimal('0'), credit=css_amount)
         # Autres taxes (paramètres Finance) : une ligne chacune au compte des
         # autres taxes collectées. Le TTC les inclut, l'écriture reste équilibrée.
@@ -936,7 +936,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         for tax in invoice.extra_taxes or []:
             amount = Decimal(str(tax.get('amount') or 0))
             if amount:
-                other_account, _ = Account.objects.get_or_create(code=other_code, defaults={'name': 'État, autres impôts et taxes', 'account_class': Account.AccountClass.TVA})
+                other_account, _ = Account.objects.get_or_create(code=other_code, defaults={'name': 'État, autres impôts et taxes', 'account_class': Account.AccountClass.TPS})
                 TransactionLine.objects.create(entry=entry, account=other_account, label=f"{tax.get('name', 'Taxe')} {invoice.invoice_number}", debit=Decimal('0'), credit=amount)
 
         invoice.status = Invoice.Status.VALIDEE
@@ -1122,8 +1122,8 @@ class PaymentReceiptViewSet(mixins.RetrieveModelMixin, mixins.ListModelMixin, vi
 
 
 @extend_schema_view(
-    list=extend_schema(tags=['Finance & Comptabilité'], summary='List TVA declarations'),
-    retrieve=extend_schema(tags=['Finance & Comptabilité'], summary='Get a TVA declaration'),
+    list=extend_schema(tags=['Finance & Comptabilité'], summary='List TPS declarations'),
+    retrieve=extend_schema(tags=['Finance & Comptabilité'], summary='Get a TPS declaration'),
 )
 class TaxDeclarationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     queryset = TaxDeclaration.objects.select_related('period', 'generated_by', 'validated_by')
@@ -1132,7 +1132,7 @@ class TaxDeclarationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vi
 
     @extend_schema(
         tags=['Finance & Comptabilité'],
-        summary='Generate/refresh a draft TVA declaration for a period',
+        summary='Generate/refresh a draft TPS declaration for a period',
         description='Comptable/Super-Admin only. Computes collected/deductible VAT from '
         'TransactionLine rows posted to accounts 4457/4456 within the period.',
         request={'application/json': {'type': 'object', 'properties': {'period_id': {'type': 'string'}}}},
@@ -1164,7 +1164,7 @@ class TaxDeclarationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vi
 
     @extend_schema(
         tags=['Finance & Comptabilité'],
-        summary='Validate (sign) a TVA declaration',
+        summary='Validate (sign) a TPS declaration',
         description='Comptable/Super-Admin only (§4.1 "Gouvernance fiscale").',
         responses={200: TaxDeclarationSerializer},
     )
@@ -1225,7 +1225,7 @@ FINANCE_DASHBOARD_CACHE_TTL = 300
 
 
 def invoice_tax_totals(year: int | None = None) -> dict:
-    """Taxes collectées sur les factures émises (hors brouillons) : TVA, CSS
+    """Taxes collectées sur les factures émises (hors brouillons) : TPS, CSS
     et autres taxes, pour l'année en cours et depuis le début."""
     year = year or timezone.localdate().year
     issued = Invoice.objects.exclude(status=Invoice.Status.BROUILLON)
@@ -1459,7 +1459,7 @@ class PublicInvoiceVerificationView(APIView):
 
 
 class TaxRatesView(APIView):
-    """Taux de TVA et de CSS appliqués par défaut aux nouvelles factures.
+    """Taux de TPS et de CSS appliqués par défaut aux nouvelles factures.
 
     Lecture : rôles finance. Modification : Comptable ou
     Super-Admin uniquement, tracée dans le journal d'audit. Les factures
@@ -1468,12 +1468,12 @@ class TaxRatesView(APIView):
     def get_permissions(self):
         return [IsFinanceRole()]
 
-    @extend_schema(tags=['Finance & Comptabilité'], summary='Taux de TVA et de CSS par défaut')
+    @extend_schema(tags=['Finance & Comptabilité'], summary='Taux de TPS et de CSS par défaut')
     def get(self, request):
         from finance.serializers import TaxRatesSerializer
         return Response(TaxRatesSerializer(FinanceSettings.load()).data)
 
-    @extend_schema(tags=['Finance & Comptabilité'], summary='Modifier les taux de TVA et de CSS par défaut')
+    @extend_schema(tags=['Finance & Comptabilité'], summary='Modifier les taux de TPS et de CSS par défaut')
     def patch(self, request):
         from finance.serializers import TaxRatesSerializer
         from finance.taxes import describe_changes, notify_tax_change, tax_list

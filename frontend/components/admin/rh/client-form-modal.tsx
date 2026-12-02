@@ -321,7 +321,7 @@ function ClientForm({
             </label>
             <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-neutral-700">
               <input type="checkbox" checked={vatSubject} onChange={(e) => setVatSubject(e.target.checked)} className="size-4 accent-primary" />
-              Assujetti à la TVA
+              Assujetti à la TPS
             </label>
           </div>
 

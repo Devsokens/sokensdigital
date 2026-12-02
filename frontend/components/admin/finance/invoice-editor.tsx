@@ -62,7 +62,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
   // Taux dynamiques : ceux de la facture, sinon ceux des paramètres
   // Finance (chargés avec le contexte de l'éditeur), ajustables ici.
   const [vatPercent, setVatPercent] = useState(invoice ? String(Math.round(Number(invoice.vat_rate) * 1000) / 10) : "");
-  // Autres taxes appliquées (en plus de la TVA et de la CSS) ; une nouvelle
+  // Autres taxes appliquées (en plus de la TPS et de la CSS) ; une nouvelle
   // facture reprend celles cochées d'office dans les paramètres Finance.
   const [extraTaxes, setExtraTaxes] = useState<{ name: string; percent: string }[]>(
     (invoice?.extra_taxes ?? []).map(({ name, percent }) => ({ name, percent })),
@@ -310,7 +310,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
                 <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={inputClass} />
               </label>
               <label className="block">
-                <span className={labelClass}>TVA (%)</span>
+                <span className={labelClass}>TPS (%)</span>
                 <input type="number" inputMode="decimal" min={0} max={100} value={vatPercent} onChange={(e) => setVatPercent(e.target.value)} className={inputClass} />
               </label>
               <label className="block">
@@ -426,7 +426,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
                 {(vatRate > 0 || cssRate > 0 || totals.extras.length > 0) && (
                   <span className="text-xs">
                     {" "}(dont {[
-                      vatRate > 0 && `TVA ${formatFcfa(totals.vat)}`,
+                      vatRate > 0 && `TPS ${formatFcfa(totals.vat)}`,
                       cssRate > 0 && `CSS ${formatFcfa(totals.css)}`,
                       ...totals.extras.map((t) => `${t.name} ${formatFcfa(t.amount)}`),
                     ].filter(Boolean).join(", ")})

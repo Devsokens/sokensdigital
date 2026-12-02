@@ -197,14 +197,14 @@ class AccountingPeriod(LoggedModel):
 class Account(LoggedModel):
     """Simplified chart of accounts (plan comptable) — just enough
     structure (code + class) to post balanced journal entries and compute
-    TVA collectée/déductible. Not a full OHADA/PCG plan comptable."""
+    TPS collectée/déductible. Not a full OHADA/PCG plan comptable."""
 
     class AccountClass(models.TextChoices):
         ACTIF = 'ACTIF', 'Actif'
         PASSIF = 'PASSIF', 'Passif'
         CHARGE = 'CHARGE', 'Charge'
         PRODUIT = 'PRODUIT', 'Produit'
-        TVA = 'TVA', 'TVA'
+        TPS = 'TPS', 'TPS'
 
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=255)
@@ -306,12 +306,12 @@ class Invoice(LoggedModel):
     due_date = models.DateField(null=True, blank=True)
     amount_ht = models.DecimalField(max_digits=12, decimal_places=2)
     vat_rate = models.DecimalField(max_digits=4, decimal_places=2, default=DEFAULT_VAT_RATE)
-    # TTC = HT + TVA + CSS. Montants de TVA et de CSS conservés tels
+    # TTC = HT + TPS + CSS. Montants de TPS et de CSS conservés tels
     # qu'émis (facture, écriture comptable et QR code fiscal concordent).
     vat_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
     css_rate = models.DecimalField(max_digits=4, decimal_places=3, default=DEFAULT_CSS_RATE)
     css_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
-    # Autres taxes, en plus de la TVA et de la CSS : [{name, percent, amount}]
+    # Autres taxes, en plus de la TPS et de la CSS : [{name, percent, amount}]
     # — percent en % (2.5 = 2,5 %), amount calculé à l'enregistrement sur le
     # HT. Copiées des paramètres Finance à l'émission, puis figées.
     extra_taxes = models.JSONField(default=list, blank=True)
@@ -420,7 +420,7 @@ class TaxDeclaration(LoggedModel):
     """§4.1 "Gouvernance fiscale" (Comptable signs/validates) +
     §4.2 "Fiscalité" (Comptable generates the BROUILLON and exports the
     FEC). `collected_vat`/`deductible_vat` are computed from TransactionLine
-    rows posted to the TVA-class accounts within the period, not typed by
+    rows posted to the TPS-class accounts within the period, not typed by
     hand."""
 
     class Status(models.TextChoices):
@@ -440,7 +440,7 @@ class TaxDeclaration(LoggedModel):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f'TVA {self.period.label} ({self.status})'
+        return f'TPS {self.period.label} ({self.status})'
 
 
 class Payment(LoggedModel):
@@ -548,12 +548,12 @@ class PaymentReceipt(LoggedModel):
 class FinanceSettings(models.Model):
     """Configuration Finance éditable (singleton pattern — une seule instance).
 
-    TVA, seuils d'approbation, comptes par défaut, etc. édités via Django admin
+    TPS, seuils d'approbation, comptes par défaut, etc. édités via Django admin
     par le Comptable."""
 
     vat_rate = models.DecimalField(
         max_digits=4, decimal_places=2, default=DEFAULT_VAT_RATE,
-        help_text='Taux TVA appliqué par défaut aux nouvelles factures (ex: 0.18 = 18%)',
+        help_text='Taux TPS appliqué par défaut aux nouvelles factures (ex: 0.18 = 18%)',
     )
     css_rate = models.DecimalField(
         max_digits=4, decimal_places=3, default=DEFAULT_CSS_RATE,
@@ -563,7 +563,7 @@ class FinanceSettings(models.Model):
         max_length=20, default='4478', blank=True,
         help_text='Code compte CSS collectée (ex: 4478)',
     )
-    # Autres taxes des factures, en plus de la TVA et de la CSS :
+    # Autres taxes des factures, en plus de la TPS et de la CSS :
     # [{name, percent, enabled}] — enabled = appliquée d'office aux
     # nouvelles factures. Comptabilisées au compte ci-dessous.
     extra_taxes = models.JSONField(default=list, blank=True)
@@ -583,7 +583,7 @@ class FinanceSettings(models.Model):
     )
     default_vat_collected_account_code = models.CharField(
         max_length=20, default='4457', blank=True,
-        help_text='Code compte TVA collectée (ex: 4457)',
+        help_text='Code compte TPS collectée (ex: 4457)',
     )
 
     # Comptes par défaut — achats/trésorerie (procurement + treasury apps).
@@ -593,7 +593,7 @@ class FinanceSettings(models.Model):
     )
     default_vat_deductible_account_code = models.CharField(
         max_length=20, default='4456', blank=True,
-        help_text='Code compte TVA déductible (ex: 4456)',
+        help_text='Code compte TPS déductible (ex: 4456)',
     )
     default_supplier_account_code = models.CharField(
         max_length=20, default='401', blank=True,

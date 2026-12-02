@@ -305,9 +305,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
         # Pentest du 24/09/2026 (F2) : un taux négatif (ex: -0.99) faisait
         # ressortir un TTC très inférieur au HT — une facture de 1 000 000
         # HT sortait à 10 000 TTC, sous-facturant le client et rendant la
-        # TVA collectée négative dans la déclaration.
+        # TPS collectée négative dans la déclaration.
         if not (0 <= value <= 1):
-            raise serializers.ValidationError('Le taux de TVA doit être compris entre 0 et 1.')
+            raise serializers.ValidationError('Le taux de TPS doit être compris entre 0 et 1.')
         return value
 
     def validate_extra_taxes(self, value):
@@ -477,7 +477,7 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 def clean_extra_taxes(value, with_enabled):
     """Autres taxes [{name, percent(, enabled)}] : nom obligatoire et
-    unique (ni TVA ni CSS, déjà gérées à part), taux entre 0 et 100 %."""
+    unique (ni TPS ni CSS, déjà gérées à part), taux entre 0 et 100 %."""
     if not isinstance(value, list):
         raise serializers.ValidationError('Liste de taxes attendue.')
     cleaned, names = [], set()
@@ -487,7 +487,7 @@ def clean_extra_taxes(value, with_enabled):
         name = str(tax.get('name') or '').strip()[:60]
         if not name:
             raise serializers.ValidationError('Chaque taxe doit avoir un nom.')
-        if name.upper() in ('TVA', 'CSS'):
+        if name.upper() in ('TPS', 'CSS'):
             raise serializers.ValidationError(f'La {name.upper()} a déjà son propre taux : ajoutez seulement les autres taxes.')
         if name.lower() in names:
             raise serializers.ValidationError(f'La taxe « {name} » apparaît deux fois.')
@@ -520,7 +520,7 @@ class TaxRatesSerializer(serializers.ModelSerializer):
     def validate_vat_rate(self, value):
         from finance.models import MAX_VAT_RATE
         if not (0 <= value <= MAX_VAT_RATE):
-            raise serializers.ValidationError('Le taux de TVA doit être compris entre 0 et 1.')
+            raise serializers.ValidationError('Le taux de TPS doit être compris entre 0 et 1.')
         return value
 
     def validate_css_rate(self, value):

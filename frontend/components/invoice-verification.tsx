@@ -80,7 +80,7 @@ export function InvoiceVerification() {
     ["Émetteur", `${result.supplier} — NIF ${result.supplier_nif}${result.supplier_rccm ? ` · RCCM ${result.supplier_rccm}` : ""}`],
     ["Client", `${result.client}${result.client_nif ? ` — NIF ${result.client_nif}` : ""}`],
     ["Montant HT", fcfa(result.amount_ht)],
-    [`TVA (${pct(result.vat_rate)})`, fcfa(result.vat_amount)],
+    [`TPS (${pct(result.vat_rate)})`, fcfa(result.vat_amount)],
     [`CSS (${pct(result.css_rate)})`, fcfa(result.css_amount)],
     ["Montant TTC", fcfa(result.amount_ttc)],
     ["Statut", result.status],

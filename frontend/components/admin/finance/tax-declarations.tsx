@@ -35,7 +35,7 @@ export function TaxDeclarations() {
       setDeclarations(declRes.results);
       setPeriods(periodRes.results);
     } catch {
-      setError("Impossible de charger les déclarations de TVA.");
+      setError("Impossible de charger les déclarations de TPS.");
     }
   }
 
@@ -66,9 +66,9 @@ export function TaxDeclarations() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">Fiscalité — TVA</h1>
+          <h1 className="text-2xl font-semibold text-neutral-900">Fiscalité — TPS</h1>
           <p className="text-sm text-neutral-500">
-            Génération des déclarations de TVA (brouillon) et export du Fichier des Écritures Comptables (FEC).
+            Génération des déclarations de TPS (brouillon) et export du Fichier des Écritures Comptables (FEC).
           </p>
         </div>
         <Sheet open={open} onOpenChange={setOpen}>
@@ -79,7 +79,7 @@ export function TaxDeclarations() {
               </Button>
             }
           />
-          <SheetContent title="Générer une déclaration de TVA">
+          <SheetContent title="Générer une déclaration de TPS">
             <GenerateForm periods={periods} onSaved={() => { setOpen(false); load(); }} />
           </SheetContent>
         </Sheet>
@@ -90,8 +90,8 @@ export function TaxDeclarations() {
           <thead className="bg-neutral-50 text-left text-xs text-neutral-500 uppercase">
             <tr>
               <th className="px-4 py-3 font-medium">Période</th>
-              <th className="px-4 py-3 font-medium">TVA collectée</th>
-              <th className="px-4 py-3 font-medium">TVA déductible</th>
+              <th className="px-4 py-3 font-medium">TPS collectée</th>
+              <th className="px-4 py-3 font-medium">TPS déductible</th>
               <th className="px-4 py-3 font-medium">Net</th>
               <th className="px-4 py-3 font-medium">Statut</th>
               <th className="px-4 py-3 font-medium">Actions</th>
@@ -101,8 +101,8 @@ export function TaxDeclarations() {
             {declarations.map((decl) => (
               <tr key={decl.id}>
                 <td className="px-4 py-3 text-neutral-900" data-label="Période">{decl.period_label}</td>
-                <td className="px-4 py-3 text-neutral-700" data-label="TVA collectée">{decl.collected_vat} FCFA</td>
-                <td className="px-4 py-3 text-neutral-700" data-label="TVA déductible">{decl.deductible_vat} FCFA</td>
+                <td className="px-4 py-3 text-neutral-700" data-label="TPS collectée">{decl.collected_vat} FCFA</td>
+                <td className="px-4 py-3 text-neutral-700" data-label="TPS déductible">{decl.deductible_vat} FCFA</td>
                 <td className="px-4 py-3 text-neutral-900" data-label="Net">{decl.net_vat} FCFA</td>
                 <td className="px-4 py-3" data-label="Statut">
                   <span className={`rounded-full px-2 py-0.5 text-xs ${
@@ -175,7 +175,7 @@ function GenerateForm({ periods, onSaved }: { periods: AccountingPeriod[]; onSav
         </select>
       </label>
       <p className="text-xs text-neutral-400">
-        Recalcule la TVA collectée (compte 4457) et déductible (compte 4456) à partir du Grand Livre de la période.
+        Recalcule la TPS collectée (compte 4457) et déductible (compte 4456) à partir du Grand Livre de la période.
       </p>
       <div className="flex items-center justify-between pt-2">
         <SheetClose render={<Button type="button" variant="outline" className="rounded-full px-4">Annuler</Button>} />
