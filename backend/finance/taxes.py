@@ -10,8 +10,9 @@ vont dans extra_taxes. Vu de l'utilisateur, c'est une seule liste :
      {'name': 'Taxe communale', 'percent': '2'}]
 
 Supprimer la TVA ou la CSS met son taux à 0 (elle n'apparaît plus sur les
-nouveaux documents) ; la rajouter lui redonne un taux. Les devis et
-factures déjà émis gardent les taxes de leur émission.
+nouveaux documents) ; la rajouter lui redonne un taux. Les devis en
+BROUILLON suivent automatiquement la liste (refresh_draft_quotes) ; les
+devis envoyés et les factures émises gardent les taxes de leur émission.
 
 Toute modification est tracée dans le journal d'audit et notifiée aux
 personnes qui émettent ou suivent les devis et factures."""
@@ -117,8 +118,27 @@ def save_tax_list(taxes: list[dict], user=None, ip_address=None) -> list[str]:
     after = tax_list(settings_obj)
     changes = describe_changes(before, after)
     if changes:
+        # Mise à jour automatique : les devis en brouillon prennent la
+        # nouvelle liste et leurs totaux sont recalculés.
+        refresh_draft_quotes()
         notify_tax_change(before, after, changes, user, ip_address)
     return changes
+
+
+def refresh_draft_quotes() -> int:
+    """Applique les taxes en vigueur à tous les devis en BROUILLON et
+    recalcule leurs totaux. Les devis envoyés, acceptés ou refusés gardent
+    les taxes annoncées au client."""
+    from marketing.models import Quote
+    current = document_taxes()
+    count = 0
+    for quote in Quote.objects.filter(status=Quote.Status.BROUILLON):
+        for key, value in current.items():
+            setattr(quote, key, value)
+        quote.save(update_fields=list(current.keys()))
+        quote.recalculate_totals()
+        count += 1
+    return count
 
 
 def notify_tax_change(before, after, changes, user=None, ip_address=None):
@@ -144,7 +164,7 @@ def notify_tax_change(before, after, changes, user=None, ip_address=None):
     summary = ' ; '.join(changes)
     message = (
         f'{who + " a modifié" if who else "Modification de"} la liste des taxes des devis et factures : {summary}. '
-        'Les nouveaux documents les appliquent ; les documents déjà émis ne changent pas.'
+        'Les nouveaux documents et les devis en brouillon les appliquent ; les documents déjà émis ne changent pas.'
     )
     roles = (
         ROLE_SUPER_ADMIN, ROLE_RESPONSABLE_OPERATIONS, ROLE_RESPONSABLE_ADMINISTRATIF,

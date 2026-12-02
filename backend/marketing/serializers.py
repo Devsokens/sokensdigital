@@ -256,6 +256,11 @@ class QuoteSerializer(serializers.ModelSerializer):
         lines_data = validated_data.pop('lines', None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
+        if instance.status == Quote.Status.BROUILLON:
+            # Un brouillon suit toujours la liste des taxes en vigueur.
+            from finance.taxes import document_taxes
+            for attr, value in document_taxes().items():
+                setattr(instance, attr, value)
         instance.save()
         if lines_data is not None:
             instance.lines.all().delete()
