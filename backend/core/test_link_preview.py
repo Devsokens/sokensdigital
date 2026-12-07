@@ -86,3 +86,29 @@ class SocialPreviewTests(APITestCase):
             res = self.api.get('/api/v1/chat/link-preview/', {'url': 'https://www.instagram.com/p/abc/'})
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.json()['platform'], 'Instagram')
+
+
+class PinnedConnectionTests(APITestCase):
+    def test_connection_rechecks_address_at_connect_time(self):
+        """Rebinding DNS : même si la vérification préalable a vu une adresse
+        publique, la connexion elle-même refuse une adresse interne."""
+        from core.link_preview import _PinnedHTTPSConnection
+        conn = _PinnedHTTPSConnection('rebind.example', 443)
+        with patch('core.link_preview.socket.getaddrinfo', return_value=_addr('10.0.0.7')), \
+                patch('core.link_preview.socket.create_connection') as connect:
+            with self.assertRaises(UnsafeURL):
+                conn._new_conn()
+        connect.assert_not_called()
+
+    def test_connects_to_the_vetted_address(self):
+        from core.link_preview import _PinnedHTTPSConnection
+        conn = _PinnedHTTPSConnection('public.example', 443)
+        with patch('core.link_preview.socket.getaddrinfo', return_value=_addr('93.184.216.34')), \
+                patch('core.link_preview.socket.create_connection') as connect:
+            conn._new_conn()
+        self.assertEqual(connect.call_args.args[0], ('93.184.216.34', 443))
+
+    def test_session_uses_pinned_pools(self):
+        from core.link_preview import _PinnedHTTPSPool, _session
+        pool = _session().get_adapter('https://a.example/').poolmanager.connection_from_url('https://a.example/')
+        self.assertIsInstance(pool, _PinnedHTTPSPool)

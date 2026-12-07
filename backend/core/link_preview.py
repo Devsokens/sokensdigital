@@ -5,7 +5,9 @@ Le serveur va lire la page : c'est une requête sortante déclenchée par un
 utilisateur, donc protégée contre le SSRF :
 - http/https uniquement, ports 80/443 ;
 - l'hôte est résolu et TOUTES ses adresses doivent être publiques (pas de
-  loopback, réseau privé, lien local, métadonnées cloud, multicast…) ;
+  loopback, réseau privé, lien local, métadonnées cloud, multicast…), et la
+  connexion se fait sur l'adresse ainsi validée, au moment même de la
+  connexion (pas de rebinding DNS entre la vérification et la connexion) ;
 - redirections suivies à la main (3 au plus), chacune revérifiée ;
 - 4 s de délai, 512 Ko lus au plus, HTML uniquement ;
 - aucun cookie ni identifiant envoyé ; résultat mis en cache 24 h.
@@ -19,6 +21,9 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 from django.core.cache import cache
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection, HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 MAX_BYTES = 512 * 1024
 TIMEOUT = 4
@@ -80,6 +85,65 @@ def _check_url(url: str) -> None:
             raise UnsafeURL('Adresse interne refusée.')
 
 
+def _public_address(host: str, port: int) -> tuple:
+    """Résout l'hôte et renvoie une adresse publique à laquelle se
+    connecter ; refuse si UNE des adresses annoncées est interne."""
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise UnsafeURL('Site introuvable.') from exc
+    if not infos:
+        raise UnsafeURL('Site introuvable.')
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if not ip.is_global or ip.is_multicast:
+            raise UnsafeURL('Adresse interne refusée.')
+    return infos[0][4]
+
+
+class _PinnedConnectionMixin:
+    """Anti-rebinding DNS : la résolution, la vérification et la connexion
+    se font ici, en une fois, sur la MÊME adresse — le socket ne peut pas
+    se connecter à une autre adresse que celle qui vient d'être validée.
+    Le TLS garde le nom d'hôte d'origine (SNI et vérification du
+    certificat inchangés)."""
+
+    def _new_conn(self):
+        address = _public_address(self._dns_host, self.port)
+        return socket.create_connection(address[:2], timeout=TIMEOUT)
+
+
+class _PinnedHTTPConnection(_PinnedConnectionMixin, HTTPConnection):
+    pass
+
+
+class _PinnedHTTPSConnection(_PinnedConnectionMixin, HTTPSConnection):
+    pass
+
+
+class _PinnedHTTPPool(HTTPConnectionPool):
+    ConnectionCls = _PinnedHTTPConnection
+
+
+class _PinnedHTTPSPool(HTTPSConnectionPool):
+    ConnectionCls = _PinnedHTTPSConnection
+
+
+class _PinnedAdapter(HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        super().init_poolmanager(*args, **kwargs)
+        self.poolmanager.pool_classes_by_scheme = {'http': _PinnedHTTPPool, 'https': _PinnedHTTPSPool}
+
+
+def _session() -> requests.Session:
+    session = requests.Session()
+    session.trust_env = False  # pas de proxy implicite
+    adapter = _PinnedAdapter(max_retries=0)
+    session.mount('http://', adapter)
+    session.mount('https://', adapter)
+    return session
+
+
 def _meta(html_text: str, *names: str) -> str:
     for name in names:
         for pattern in (
@@ -94,8 +158,7 @@ def _meta(html_text: str, *names: str) -> str:
 
 def _fetch(url: str, user_agent: str = USER_AGENT, accept_json: bool = False) -> tuple[str, str]:
     """Renvoie (url finale, début du HTML ou du JSON)."""
-    session = requests.Session()
-    session.trust_env = False  # pas de proxy implicite
+    session = _session()
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         _check_url(current)
