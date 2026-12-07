@@ -120,6 +120,7 @@ Droits détaillés dans `docs/ABONNEMENTS_SERVICES.md`.
 | Supprimer / désactiver un compte | Super-Admin | Double confirmation |
 | Désigner Gérant / RCF | Super-Admin | Poste unique, nomination refusée s'il est pourvu |
 | Valider le palier RCF de son propre besoin | RCF désigné sur la demande | Le Gérant signe toujours ensuite |
+| Signer le palier Gérant de son propre besoin | Gérant désigné sur la demande | Après approbation du RCF ; jamais les deux paliers par la même personne |
 | Supprimer un abonnement | Super-Admin | Factures supprimées proprement ou refus si comptabilité figée |
 | Supprimer une facture | Comptable (brouillon hors abonnement) ; Super-Admin (toutes) | Refus si période clôturée, rapprochement bancaire ou encaissement en trésorerie |
 | Supprimer une période comptable | Super-Admin | Triple confirmation, écritures conservées, refus si clôturée ou TVA validée ; notifications Resp. des Opérations et RCF |

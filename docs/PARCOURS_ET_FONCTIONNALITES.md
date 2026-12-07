@@ -47,8 +47,9 @@ Parcours d'un besoin :
 
 Garde-fous : on ne valide jamais sa propre demande — **une exception** :
 le Responsable Comptabilité & Finance désigné sur la demande peut valider le
-palier RCF de ses propres besoins (le Gérant signe toujours ensuite et ne
-valide jamais sa propre demande) ; les deux signatures
+palier RCF de ses propres besoins (le Gérant signe ensuite) ; de même, le Gérant
+signe le palier Gérant de ses propres besoins, après l'approbation du RCF
+(une même personne ne valide jamais seule les deux paliers) ; les deux signatures
 figurent sur le bon PDF, avec le nom du gérant en poste ; tout est visible dans
 Finance > Décaissement.
 

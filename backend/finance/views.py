@@ -262,15 +262,25 @@ class DisbursementRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixi
         # cumule le rôle demandeur et un rôle d'approbation (ex: Chef de
         # Projet qui est aussi Comptable) ne doit jamais pouvoir valider sa
         # propre demande, à aucun des deux paliers.
-        # Exception voulue (décision du 24/11/2026) : le Responsable
-        # Comptabilité & Finance désigné sur la demande peut valider le
-        # palier RCF de ses propres besoins ; le Gérant signe toujours
-        # ensuite, et ne peut jamais valider sa propre demande.
+        # Exceptions voulues : chaque titulaire désigné sur la demande peut
+        # valider SON palier pour ses propres besoins, l'autre palier restant
+        # obligatoire.
+        # - RCF (24/11/2026) : valide le palier RCF ; le Gérant signe ensuite.
+        # - Gérant (07/12/2026) : signe le palier Gérant, une fois que le RCF
+        #   a approuvé (le palier RCF passe toujours avant).
+        # Une même personne qui serait à la fois RCF et Gérant ne valide
+        # jamais seule les deux paliers de sa propre demande.
         own_rcf_stage = (
             disbursement.status == DisbursementRequest.Status.EN_ATTENTE_RCF
             and disbursement.assigned_rcf_id == request.user.id
         )
-        if disbursement.requested_by_id == request.user.id and not own_rcf_stage:
+        own_gerant_stage = (
+            disbursement.status == DisbursementRequest.Status.EN_ATTENTE_GERANT
+            and disbursement.assigned_gerant_id == request.user.id
+            and disbursement.rcf_decided_by_id is not None
+            and disbursement.rcf_decided_by_id != request.user.id
+        )
+        if disbursement.requested_by_id == request.user.id and not (own_rcf_stage or own_gerant_stage):
             return Response(
                 {'detail': 'Vous ne pouvez pas approuver votre propre demande.'},
                 status=status.HTTP_403_FORBIDDEN,

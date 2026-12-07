@@ -223,6 +223,39 @@ class DisbursementRequestViewSetTests(APITestCase):
         # Le palier Gérant reste à son titulaire.
         self.assertEqual(client.post(url, {'decision': 'APPROUVE', 'signature': SIG}, format='json').status_code, 403)
 
+    def test_gerant_own_request_needs_rcf_then_gerant_signs(self):
+        rcf = User.objects.create(email='rcf-g@sokensdigital.com', first_name='Rcf', is_rcf=True)
+        _give_role(rcf, ROLE_COMPTABLE)
+        gerant = User.objects.create(email='gerant-own@sokensdigital.com', first_name='Ger', is_gerant=True)
+        gerant_client, rcf_client = APIClient(), APIClient()
+        gerant_client.force_authenticate(user=gerant)
+        rcf_client.force_authenticate(user=rcf)
+        disbursement = DisbursementRequest.objects.create(
+            requested_by=gerant, amount=1000, beneficiary='X', reason='Y', assigned_rcf=rcf, assigned_gerant=gerant,
+        )
+        url = f'/api/v1/finance/disbursement-requests/{disbursement.id}/approve/'
+        ok = {'decision': 'APPROUVE', 'signature': SIG}
+        # Le Gérant ne peut pas sauter le palier RCF.
+        self.assertEqual(gerant_client.post(url, ok, format='json').status_code, 403)
+        self.assertEqual(rcf_client.post(url, ok, format='json').json()['status'], 'EN_ATTENTE_GERANT')
+        # RCF passé : le Gérant signe sa propre demande.
+        response = gerant_client.post(url, ok, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['status'], 'APPROUVE')
+
+    def test_same_person_rcf_and_gerant_cannot_approve_alone(self):
+        boss = User.objects.create(email='both@sokensdigital.com', first_name='Both')
+        _give_role(boss, ROLE_COMPTABLE)
+        client = APIClient()
+        client.force_authenticate(user=boss)
+        disbursement = DisbursementRequest.objects.create(
+            requested_by=boss, amount=1000, beneficiary='X', reason='Y', assigned_rcf=boss, assigned_gerant=boss,
+        )
+        url = f'/api/v1/finance/disbursement-requests/{disbursement.id}/approve/'
+        ok = {'decision': 'APPROUVE', 'signature': SIG}
+        self.assertEqual(client.post(url, ok, format='json').status_code, 200)  # palier RCF
+        self.assertEqual(client.post(url, ok, format='json').status_code, 403)  # pas aussi le palier Gérant
+
     def test_chef_cannot_approve(self):
         disbursement = DisbursementRequest.objects.create(
             project=self.project_a, requested_by=self.chef_a, amount=1000, beneficiary='X', reason='Y',
