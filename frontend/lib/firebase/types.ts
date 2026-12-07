@@ -187,6 +187,8 @@ export interface ChatMessage {
   /** `path` : chemin de stockage (lien signé à chaque ouverture) ; `url` :
    * lien initial, seul présent sur les anciens messages. */
   attachment?: { name: string; url: string; path?: string; size: number; contentType: string } | null;
+  /** Message transféré depuis une autre discussion. */
+  forwarded?: boolean;
   linkedEntity?: { type: LinkedEntityType; id: string; label: string } | null;
   /** emoji → uids who reacted with it. */
   reactions?: Record<string, string[]>;

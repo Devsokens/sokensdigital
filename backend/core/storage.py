@@ -857,3 +857,24 @@ def legacy_chat_attachment_path(stored_url: str) -> str | None:
         return None
     path = unquote(match.group(3))
     return path if re.fullmatch(rf'chat-attachments/{_UUID_FILE}', path) else None
+
+
+def copy_chat_attachment(source_path: str, to_room_id: str, content_type: str) -> str:
+    """Copie une pièce de messagerie dans le dossier d'un autre salon
+    (transfert d'un message). L'appelant a vérifié l'accès aux deux salons et
+    que `source_path` est bien une pièce du salon d'origine. Retourne le
+    nouveau CHEMIN."""
+    import posixpath
+    if not CHAT_ID_RE.fullmatch(to_room_id or ''):
+        raise ValidationError('Salon invalide.')
+    extension = posixpath.splitext(source_path)[1].lower()
+    signed = _sign_private_url(ATTACHMENTS_BUCKET_NAME, source_path, 120)
+    response = _session.get(signed, timeout=60)
+    if response.status_code != 200:
+        raise RuntimeError('Pièce jointe introuvable.')
+    if len(response.content) > MAX_ATTACHMENT_SIZE:
+        raise ValidationError('Le fichier dépasse la taille maximale autorisée (15 Mo).')
+    return _upload_to_private_bucket(
+        ATTACHMENTS_BUCKET_NAME, response.content, content_type or _mime_for_extension(extension.lstrip('.')),
+        extension, f'chat-attachments/{to_room_id}',
+    )

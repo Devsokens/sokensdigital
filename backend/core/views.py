@@ -219,6 +219,47 @@ class LinkPreviewView(APIView):
             return Response({'detail': 'Aperçu indisponible.'}, status=status.HTTP_502_BAD_GATEWAY)
 
 
+class ChatForwardAttachmentView(APIView):
+    """Transfert d'un message avec pièce jointe : copie le fichier dans le
+    dossier du salon de destination (chaque salon ne sert que ses propres
+    pièces). Accès vérifié aux DEUX salons ; la pièce est lue dans le message
+    Firestore d'origine, jamais un chemin fourni par le client."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from core import firestore_client
+        from core.storage import CHAT_ID_RE, copy_chat_attachment, is_room_attachment_path
+        from_room = str(request.data.get('from_room') or '')
+        message_id = str(request.data.get('message') or '')
+        to_room = str(request.data.get('to_room') or '')
+        if not all(CHAT_ID_RE.fullmatch(v) for v in (from_room, message_id, to_room)):
+            return Response({'detail': 'from_room, message et to_room sont requis.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not (_can_access_room(request.user, from_room) and _can_access_room(request.user, to_room)):
+            return Response(status=status.HTTP_403_FORBIDDEN)
+        try:
+            message = firestore_client.get_chat_message(from_room, message_id) or {}
+        except Exception:
+            logger.exception('Message %s/%s illisible', from_room, message_id)
+            return Response(status=status.HTTP_502_BAD_GATEWAY)
+        attachment = message.get('attachment') or {}
+        path = attachment.get('path') or ''
+        if not is_room_attachment_path(path, from_room):
+            return Response({'detail': 'Cette pièce jointe ne peut pas être transférée.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            new_path = copy_chat_attachment(path, to_room, attachment.get('contentType') or '')
+        except Exception:
+            logger.exception('Transfert de pièce %s/%s impossible', from_room, message_id)
+            return Response({'detail': 'Transfert du fichier impossible.'}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response({
+            'name': attachment.get('name') or 'fichier',
+            'path': new_path,
+            'url': '',
+            'size': attachment.get('size') or 0,
+            'contentType': attachment.get('contentType') or '',
+        })
+
+
 class ChatRoomsEnsureView(APIView):
     """Garantit que les salons de l'utilisateur existent : salon entreprise
     et salon de SON département (créé s'il manque — départements créés avant

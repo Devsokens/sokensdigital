@@ -158,6 +158,15 @@ export async function openChatAttachment(roomId: string, messageId: string) {
 }
 
 
+/** Transfert d'une pièce jointe : copiée par le serveur dans le dossier de
+ * la discussion de destination (accès aux deux discussions vérifié). */
+export function forwardChatAttachment(fromRoom: string, messageId: string, toRoom: string) {
+  return apiFetch<{ name: string; path: string; url: string; size: number; contentType: string }>(
+    "/api/v1/chat/forward-attachment/",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from_room: fromRoom, message: messageId, to_room: toRoom }) },
+  );
+}
+
 /** Crée au besoin les salons entreprise / département de l'utilisateur. */
 export function ensureChatRooms() {
   return apiFetch<{ department_id: string | null }>("/api/v1/chat/rooms/ensure/", { method: "POST" });

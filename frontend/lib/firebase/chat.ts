@@ -177,7 +177,9 @@ export async function sendMessage(
     parentMessageId,
     attachment,
     linkedEntity,
+    forwarded,
   }: {
+    forwarded?: boolean;
     text: string;
     authorUid: string;
     authorName: string;
@@ -194,6 +196,7 @@ export async function sendMessage(
     parentMessageId: parentMessageId ?? null,
     attachment: attachment ?? null,
     linkedEntity: linkedEntity ?? null,
+    forwarded: Boolean(forwarded),
     reactions: {},
     pinned: false,
   });

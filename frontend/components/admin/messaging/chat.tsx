@@ -1,11 +1,13 @@
 "use client";
 
-import { ensureChatRooms, markChatRoomRead, openChatAttachment } from "@/lib/api/upload";
+import { ensureChatRooms, forwardChatAttachment, markChatRoomRead, openChatAttachment } from "@/lib/api/upload";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Copy,
+  Forward,
   Building2,
   Check,
   CheckCheck,
@@ -166,6 +168,7 @@ export function Chat() {
   const [pendingAttachment, setPendingAttachment] = useState<ChatMessage["attachment"]>(null);
   const [pendingLink, setPendingLink] = useState<ChatMessage["linkedEntity"]>(null);
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Sur ordinateur, une conversation est ouverte d'office ; sur mobile, on
@@ -257,6 +260,8 @@ export function Chat() {
   const pinnedMessages = messages.filter((m) => m.pinned);
   const filesMessages = messages.filter((m) => m.attachment);
 
+  // Salon Entreprise : publication réservée (règles Firestore).
+  const canPostCompany = profileRoles(profile).some((r) => r === "SUPER_ADMIN" || r === "RESPONSABLE_MARKETING_COM");
   const canPostInActiveRoom =
     !activeRoom ||
     activeRoom.roomType !== "COMPANY" ||
@@ -300,6 +305,30 @@ export function Chat() {
     const others = (activeRoom?.memberUids ?? []).filter((uid) => uid !== user?.uid);
     const read = others.length > 0 ? others.every((uid) => readers.includes(uid)) : readers.length > 0;
     return { read, readers: readers.length };
+  }
+
+  /** Transfert : texte, lien lié et pièce jointe (copiée côté serveur). */
+  async function handleForward(message: ChatMessage, toRoomId: string) {
+    if (!activeRoomId || !user || !profile) return;
+    let attachment: ChatMessage["attachment"] = null;
+    if (message.attachment) {
+      try {
+        attachment = await forwardChatAttachment(activeRoomId, message.id, toRoomId);
+      } catch {
+        if (!message.text) throw new Error("Ce fichier ne peut pas être transféré.");
+      }
+    }
+    await sendMessage(toRoomId, {
+      text: message.text || "",
+      authorUid: user.uid,
+      authorName: `${profile.firstName} ${profile.lastName}`,
+      attachment,
+      linkedEntity: message.linkedEntity ?? null,
+      forwarded: true,
+    });
+    markChatRoomRead(toRoomId, { sent: true }).catch(() => {});
+    setForwarding(null);
+    setActiveRoomId(toRoomId);
   }
 
   async function handleReact(message: ChatMessage, emoji: string) {
@@ -544,6 +573,7 @@ export function Chat() {
                           replyCount={repliesOf(message.id).length}
                           onReact={(emoji) => handleReact(message, emoji)}
                           onPin={() => handlePin(message)}
+                          onForward={() => setForwarding(message)}
                           onOpenThread={() => setThreadRootId(message.id)}
                           currentUid={user?.uid}
                           readInfo={message.authorUid === user?.uid ? readState(message) : undefined}
@@ -638,6 +668,79 @@ export function Chat() {
           </div>
         )}
       </section>
+      {forwarding && (
+        <ForwardDialog
+          rooms={rooms.filter((r) => r.id !== activeRoomId && (r.roomType !== "COMPANY" || canPostCompany))}
+          roomName={roomDisplayName}
+          onClose={() => setForwarding(null)}
+          onPick={(roomId) => handleForward(forwarding, roomId)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Choix de la discussion de destination d'un message transféré. */
+function ForwardDialog({
+  rooms, roomName, onClose, onPick,
+}: {
+  rooms: ChatRoom[];
+  roomName: (room: ChatRoom) => string;
+  onClose: () => void;
+  onPick: (roomId: string) => Promise<void>;
+}) {
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const visible = rooms.filter((r) => roomName(r).toLowerCase().includes(search.trim().toLowerCase()));
+
+  return (
+    <div className="wa fixed inset-0 z-[70] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div className="flex max-h-[80dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-(--wa-surface) shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <header className="flex items-center gap-3 bg-(--wa-accent) px-4 py-3 text-white">
+          <button type="button" onClick={onClose} aria-label="Fermer" className="flex size-8 items-center justify-center rounded-full hover:bg-white/10">
+            <X className="size-5" />
+          </button>
+          <p className="font-medium">Transférer à…</p>
+        </header>
+        <div className="p-2">
+          <label className="flex items-center gap-3 rounded-lg bg-(--wa-panel) px-3 py-2">
+            <Search className="size-4 shrink-0 text-(--wa-icon)" />
+            <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une discussion" className="w-full bg-transparent text-sm text-(--wa-text) outline-none placeholder:text-(--wa-muted)" />
+          </label>
+        </div>
+        {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {visible.length === 0 && <p className="px-6 py-8 text-center text-sm text-(--wa-muted)">Aucune discussion.</p>}
+          {visible.map((room) => {
+            const name = roomName(room);
+            return (
+              <button
+                key={room.id}
+                type="button"
+                disabled={busy !== null}
+                onClick={async () => {
+                  setBusy(room.id);
+                  setError(null);
+                  try {
+                    await onPick(room.id);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Transfert impossible.");
+                    setBusy(null);
+                  }
+                }}
+                className="flex w-full items-center gap-3 px-3 text-left hover:bg-(--wa-hover) disabled:opacity-60"
+              >
+                <Avatar name={name} room={room} />
+                <span className="flex min-w-0 flex-1 items-center border-b border-(--wa-divider) py-3">
+                  <span className="min-w-0 flex-1 truncate text-[15px] text-(--wa-text)">{name}</span>
+                  {busy === room.id && <Loader2 className="size-4 animate-spin text-(--wa-icon)" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -661,6 +764,7 @@ function MessageBubble({
   replyCount,
   onReact,
   onPin,
+  onForward,
   onOpenThread,
   currentUid,
   readInfo,
@@ -673,6 +777,7 @@ function MessageBubble({
   replyCount: number;
   onReact: (emoji: string) => void;
   onPin: () => void;
+  onForward?: () => void;
   onOpenThread?: () => void;
   currentUid?: string;
   readInfo?: { read: boolean; readers: number };
@@ -706,6 +811,11 @@ function MessageBubble({
           )}
 
           {showAuthor && !isSelf && <p className={cn("mb-0.5 text-[13px] font-medium", authorColor)}>{message.authorName}</p>}
+          {message.forwarded && (
+            <p className="mb-0.5 flex items-center gap-1 text-[12px] text-(--wa-muted) italic">
+              <Forward className="size-3" /> Transféré
+            </p>
+          )}
 
           {message.attachment && roomId && message.attachment.contentType?.startsWith("image/") && (
             <AttachmentImage
@@ -848,6 +958,22 @@ function MessageBubble({
               {onOpenThread && (
                 <button type="button" onClick={onOpenThread} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-(--wa-text) hover:bg-(--wa-hover)">
                   <CornerUpLeft className="size-4 text-(--wa-icon)" /> Répondre
+                </button>
+              )}
+              {message.text && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(message.text).catch(() => {});
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-(--wa-text) hover:bg-(--wa-hover)"
+                >
+                  <Copy className="size-4 text-(--wa-icon)" /> Copier
+                </button>
+              )}
+              {onForward && (
+                <button type="button" onClick={onForward} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-(--wa-text) hover:bg-(--wa-hover)">
+                  <Forward className="size-4 text-(--wa-icon)" /> Transférer
                 </button>
               )}
               <button type="button" onClick={onPin} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-(--wa-text) hover:bg-(--wa-hover)">
