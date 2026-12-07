@@ -396,8 +396,59 @@ export async function downloadFecExport(periodId: string, periodLabel: string) {
   URL.revokeObjectURL(url);
 }
 
-export function getFinanceDashboard() {
-  return apiFetch<FinanceDashboard>("/api/v1/finance/dashboard/");
+export type AnalyticsPeriod = "month" | "quarter" | "semester" | "year";
+
+export function getFinanceDashboard(params?: { period: AnalyticsPeriod; year: number; index: number }) {
+  const q = params ? `?period=${params.period}&year=${params.year}&index=${params.index}` : "";
+  return apiFetch<FinanceDashboard>(`/api/v1/finance/dashboard/${q}`);
+}
+
+/** Charges mensuelles (analytique Finance). */
+export const CHARGE_CATEGORIES: Record<string, string> = {
+  LOYER: "Loyer et charges locatives",
+  SALAIRES: "Salaires et charges sociales",
+  ENERGIE: "Électricité et eau",
+  TELECOM: "Internet et téléphone",
+  LOGICIELS: "Logiciels et abonnements",
+  TRANSPORT: "Transport et déplacements",
+  FOURNITURES: "Fournitures et petit matériel",
+  IMPOTS: "Impôts et taxes",
+  AUTRE: "Autre",
+};
+
+export interface MonthlyCharge {
+  id: string;
+  label: string;
+  category: string;
+  category_display: string;
+  amount: string;
+  month: string;
+  recurring: boolean;
+  end_month: string | null;
+  notes: string;
+  created_at: string;
+}
+
+export type MonthlyChargeInput = Pick<MonthlyCharge, "label" | "category" | "amount" | "month" | "recurring" | "end_month" | "notes">;
+
+export function listMonthlyCharges() {
+  return apiFetch<Paginated<MonthlyCharge>>("/api/v1/finance/monthly-charges/?page_size=500");
+}
+
+export function createMonthlyCharge(data: MonthlyChargeInput) {
+  return apiFetch<MonthlyCharge>("/api/v1/finance/monthly-charges/", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+}
+
+export function updateMonthlyCharge(id: string, data: Partial<MonthlyChargeInput>) {
+  return apiFetch<MonthlyCharge>(`/api/v1/finance/monthly-charges/${id}/`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+}
+
+export function deleteMonthlyCharge(id: string) {
+  return apiFetch<void>(`/api/v1/finance/monthly-charges/${id}/`, { method: "DELETE" });
 }
 
 export function getEncaissements(params?: { date_from?: string; date_to?: string }) {

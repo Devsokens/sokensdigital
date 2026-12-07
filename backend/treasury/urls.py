@@ -6,6 +6,7 @@ from treasury.views import (
     CapitalContributionViewSet,
     DisbursementRequestPDFViewSet,
     capital_liquidity_view,
+    cash_balance_view,
 )
 
 router = DefaultRouter()
@@ -18,5 +19,6 @@ app_name = 'treasury'
 
 urlpatterns = [
     path('capital-liquidity/', capital_liquidity_view, name='capital-liquidity'),
+    path('cash-balance/', cash_balance_view, name='cash-balance'),
     path('', include(router.urls)),
 ]

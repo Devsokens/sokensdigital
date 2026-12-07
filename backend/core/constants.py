@@ -114,6 +114,7 @@ MODULES = [
     ('tva', 'Fiscalité (TPS)', 'Finance & Comptabilité'),
     ('achats', 'Opérations d\'achats', 'Finance & Comptabilité'),
     ('tresorerie', 'Trésorerie (caisse & banque)', 'Finance & Comptabilité'),
+    ('charges', 'Charges mensuelles', 'Finance & Comptabilité'),
     ('tickets', 'Tickets', 'Support Client'),
     ('base-connaissances', 'Base de connaissances', 'Support Client'),
     ('parametres', 'Paramètres', 'Paramètres'),
@@ -213,7 +214,7 @@ DEFAULT_ROLE_PERMISSIONS = {
         {'messagerie': ['voir', 'creer']},
         {'agenda': ['voir', 'creer', 'modifier']},
         _read_only('finance-dashboard'),
-        _full('cloture', 'grand-livre', 'facturation', 'rapprochement', 'tva', 'achats', 'tresorerie', 'encaissements'),
+        _full('cloture', 'grand-livre', 'facturation', 'rapprochement', 'tva', 'achats', 'tresorerie', 'encaissements', 'charges'),
         {'decaissements': ['voir', 'modifier']},
     ),
     ROLE_CAISSIER: _merge(

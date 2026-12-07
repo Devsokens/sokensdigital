@@ -528,3 +528,26 @@ class TaxRatesSerializer(serializers.ModelSerializer):
         if not (0 <= value <= MAX_CSS_RATE):
             raise serializers.ValidationError('Le taux de CSS doit être compris entre 0 et 0,2 (20 %).')
         return value
+
+
+
+class MonthlyChargeSerializer(serializers.ModelSerializer):
+    category_display = serializers.CharField(source='get_category_display', read_only=True)
+
+    class Meta:
+        from finance.models import MonthlyCharge
+        model = MonthlyCharge
+        fields = ['id', 'label', 'category', 'category_display', 'amount', 'month', 'recurring', 'end_month', 'notes', 'created_at']
+        read_only_fields = ['created_at']
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Le montant doit être positif.')
+        return value
+
+    def validate(self, attrs):
+        month = attrs.get('month', getattr(self.instance, 'month', None))
+        end = attrs.get('end_month', getattr(self.instance, 'end_month', None))
+        if end and month and end.replace(day=1) < month.replace(day=1):
+            raise serializers.ValidationError({'end_month': 'Le dernier mois doit suivre le premier.'})
+        return attrs

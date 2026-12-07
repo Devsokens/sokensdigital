@@ -2,6 +2,7 @@ from django.urls import path, include, re_path
 from rest_framework.routers import DefaultRouter
 
 from finance.views import (
+    MonthlyChargeViewSet,
     AccountingPeriodViewSet,
     AccountViewSet,
     BankStatementImportViewSet,
@@ -19,6 +20,7 @@ from finance.views import (
 
 router = DefaultRouter()
 router.register('disbursement-requests', DisbursementRequestViewSet, basename='disbursement-request')
+router.register(r'monthly-charges', MonthlyChargeViewSet, basename='monthly-charge')
 router.register('accounting-periods', AccountingPeriodViewSet, basename='accounting-period')
 router.register('accounts', AccountViewSet, basename='account')
 router.register('journal-entries', JournalEntryViewSet, basename='journal-entry')

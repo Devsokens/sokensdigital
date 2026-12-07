@@ -141,6 +141,7 @@ export const ADMIN_SECTIONS: NavSection[] = [
       { label: "Décaissements", href: "/admin/finance/decaissements", icon: Banknote, moduleKey: "decaissements" },
       { label: "Besoins", href: "/admin/finance/besoins", icon: Banknote, moduleKey: "besoins" },
       { label: "Trésorerie", href: "/admin/finance/tresorerie", icon: Wallet, moduleKey: "tresorerie" },
+      { label: "Charges mensuelles", shortLabel: "Charges", href: "/admin/finance/charges", icon: Receipt, moduleKey: "charges" },
     ],
   },
   {

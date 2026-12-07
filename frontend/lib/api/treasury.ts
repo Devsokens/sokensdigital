@@ -29,6 +29,21 @@ export interface CapitalLiquidity {
   cash_balance: string;
 }
 
+/** Solde de la caisse physique (entrées − sorties). */
+export interface CashBalance {
+  balance: string;
+  total_in: string;
+  total_out: string;
+  today_in: string;
+  today_out: string;
+  unreconciled: number;
+  last_movement_at: string | null;
+}
+
+export function getCashBalance() {
+  return apiFetch<CashBalance>("/api/v1/treasury/cash-balance/");
+}
+
 export function getCapitalLiquidity() {
   return apiFetch<CapitalLiquidity>("/api/v1/treasury/capital-liquidity/");
 }

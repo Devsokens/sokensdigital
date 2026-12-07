@@ -16,6 +16,7 @@ import {
   listCapitalContributions, createCapitalContribution, validateCapitalContribution,
   submitCapitalContributionForLegalRegistration, postCapitalContributionJournalEntry,
   getCapitalLiquidity, type CapitalLiquidity,
+  getCashBalance, type CashBalance,
 } from "@/lib/api/treasury";
 import type {
   BankEntry, BankEntrySource, CapitalContribution,
@@ -77,12 +78,16 @@ function CaissePanel() {
   const [open, setOpen] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [balance, setBalance] = useState<CashBalance | null>(null);
 
+  // Le solde est relu à chaque chargement : après une entrée (encaissement),
+  // une sortie (décaissement), un rapprochement ou une actualisation.
   useAutoRefresh(() => load());
   async function load() {
     try {
-      const res = await listCashEntries();
+      const [res, bal] = await Promise.all([listCashEntries(), getCashBalance().catch(() => null)]);
       setEntries(res.results);
+      if (bal) setBalance(bal);
     } catch {
       setError("Impossible de charger la caisse.");
     }
@@ -117,6 +122,32 @@ function CaissePanel() {
 
   return (
     <div>
+      {balance && (
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 shadow-sm sm:col-span-1">
+            <p className="text-xs font-medium text-neutral-600">Solde en caisse</p>
+            <p className={`mt-1 text-3xl font-semibold ${Number(balance.balance) < 0 ? "text-destructive" : "text-neutral-900"}`}>
+              {formatFcfa(balance.balance)}
+            </p>
+            <p className="mt-1 text-[11px] text-neutral-500">
+              {balance.last_movement_at
+                ? `Dernier mouvement le ${new Date(balance.last_movement_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
+                : "Aucun mouvement"}
+              {balance.unreconciled > 0 && ` · ${balance.unreconciled} pièce${balance.unreconciled > 1 ? "s" : ""} à rapprocher`}
+            </p>
+          </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
+            <p className="text-xs text-neutral-500">Encaissé aujourd&apos;hui</p>
+            <p className="mt-1 text-xl font-semibold text-emerald-600">{formatFcfa(balance.today_in)}</p>
+            <p className="mt-1 text-[11px] text-neutral-400">Total des entrées : {formatFcfa(balance.total_in)}</p>
+          </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
+            <p className="text-xs text-neutral-500">Décaissé aujourd&apos;hui</p>
+            <p className="mt-1 text-xl font-semibold text-rose-600">{formatFcfa(balance.today_out)}</p>
+            <p className="mt-1 text-[11px] text-neutral-400">Total des sorties : {formatFcfa(balance.total_out)}</p>
+          </div>
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={handleExportStatement} disabled={exporting} className="gap-1.5 rounded-full px-4">
           {exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}

@@ -1224,7 +1224,7 @@ FINANCE_DASHBOARD_CACHE_KEY = 'finance:dashboard:v1'
 FINANCE_DASHBOARD_CACHE_TTL = 300
 
 
-def invoice_tax_totals(year: int | None = None) -> dict:
+def invoice_tax_totals(year: int | None = None, start=None, end=None) -> dict:
     """Taxes collectées sur les factures émises (hors brouillons) : TPS, CSS
     et autres taxes, pour l'année en cours et depuis le début."""
     year = year or timezone.localdate().year
@@ -1248,7 +1248,10 @@ def invoice_tax_totals(year: int | None = None) -> dict:
             'amount_ttc': str(agg['ttc'] or Decimal('0')),
         }
 
-    return {'year': year, 'this_year': totals(issued.filter(issue_date__year=year)), 'all_time': totals(issued)}
+    result = {'year': year, 'this_year': totals(issued.filter(issue_date__year=year)), 'all_time': totals(issued)}
+    if start and end:
+        result['period'] = totals(issued.filter(issue_date__gte=start, issue_date__lte=end))
+    return result
 
 
 @extend_schema(
@@ -1264,42 +1267,48 @@ def invoice_tax_totals(year: int | None = None) -> dict:
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def finance_dashboard(request):
+    """?period=month|quarter|semester|year (défaut : year) &year=AAAA &index=N
+    (numéro du mois, du trimestre ou du semestre)."""
+    from finance.analytics import PERIODS, period_bounds, period_summary
     if not has_role(request.user, *COMPTABLE_ROLES, ROLE_SUPER_ADMIN):
         return Response(status=status.HTTP_403_FORBIDDEN)
 
-    cached = cache.get(FINANCE_DASHBOARD_CACHE_KEY)
-    if cached is not None:
-        return Response(cached)
+    today = timezone.localdate()
+    period = request.query_params.get('period') or 'year'
+    if period not in PERIODS:
+        return Response({'detail': 'Période inconnue (month, quarter, semester, year).'}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        year = int(request.query_params.get('year') or today.year)
+        default_index = {'month': today.month, 'quarter': (today.month - 1) // 3 + 1,
+                         'semester': 1 if today.month <= 6 else 2, 'year': 1}[period]
+        index = int(request.query_params.get('index') or default_index)
+    except ValueError:
+        return Response({'detail': 'Année ou numéro de période invalide.'}, status=status.HTTP_400_BAD_REQUEST)
+    start, end, label = period_bounds(period, year, index)
 
     bank_lines = TransactionLine.objects.filter(account__code='512')
-    # Une seule requête (2 Sum dans le même aggregate) au lieu de deux scans
-    # identiques de bank_lines.
     bank_totals = bank_lines.aggregate(debit_total=Sum('debit'), credit_total=Sum('credit'))
     cash_balance = (bank_totals['debit_total'] or Decimal('0')) - (bank_totals['credit_total'] or Decimal('0'))
 
-    charge_lines = TransactionLine.objects.filter(account__account_class=Account.AccountClass.CHARGE)
-    produit_lines = TransactionLine.objects.filter(account__account_class=Account.AccountClass.PRODUIT)
-    total_charges = charge_lines.aggregate(total=Sum('debit'))['total'] or Decimal('0')
-    total_produits = produit_lines.aggregate(total=Sum('credit'))['total'] or Decimal('0')
+    period_lines = TransactionLine.objects.filter(entry__date__gte=start, entry__date__lte=end)
+    total_charges = period_lines.filter(account__account_class=Account.AccountClass.CHARGE).aggregate(total=Sum('debit'))['total'] or Decimal('0')
+    total_produits = period_lines.filter(account__account_class=Account.AccountClass.PRODUIT).aggregate(total=Sum('credit'))['total'] or Decimal('0')
 
     validated_invoices = Invoice.objects.filter(status=Invoice.Status.VALIDEE, due_date__isnull=False)
     delays = [(inv.due_date - inv.issue_date).days for inv in validated_invoices]
     dso_days = round(sum(delays) / len(delays), 1) if delays else None
 
-    disbursements_by_project = {
-        str(row['project_id']): str(row['total'])
-        for row in DisbursementRequest.objects.filter(status=DisbursementRequest.Status.EXECUTE, project__isnull=False)
-        .values('project_id').annotate(total=Sum('amount')).order_by()
-    }
-
+    summary = period_summary(start, end)
     payload = {
+        'period': {'type': period, 'year': year, 'index': index, 'label': label,
+                   'start': start.isoformat(), 'end': end.isoformat()},
         'cash_balance': str(cash_balance),
         'gross_result': str(total_produits - total_charges),
         'dso_days': dso_days,
-        'executed_disbursements_by_project': disbursements_by_project,
-        'taxes': invoice_tax_totals(),
+        **summary,
+        'executed_disbursements_by_project': summary['disbursements_by_project'],
+        'taxes': invoice_tax_totals(year, start, end),
     }
-    cache.set(FINANCE_DASHBOARD_CACHE_KEY, payload, FINANCE_DASHBOARD_CACHE_TTL)
     return Response(payload)
 
 
@@ -1535,3 +1544,27 @@ class PublicDocumentVerificationView(APIView):
                 'beneficiary': obj.beneficiary, 'issuer': "Soken's Digital",
             })
         return Response({'valid': False})
+
+
+
+class MonthlyChargeViewSet(viewsets.ModelViewSet):
+    """Charges mensuelles (loyer, salaires, énergie…) : Comptable et
+    Super-Admin. Alimentent l'analytique Finance."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_serializer_class(self):
+        from finance.serializers import MonthlyChargeSerializer
+        return MonthlyChargeSerializer
+
+    def get_queryset(self):
+        from finance.models import MonthlyCharge
+        return MonthlyCharge.objects.all()
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if not has_role(request.user, *COMPTABLE_ROLES, ROLE_SUPER_ADMIN):
+            self.permission_denied(request, message='Réservé à la comptabilité et aux Super-Admins.')
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)

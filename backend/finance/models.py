@@ -630,3 +630,43 @@ class FinanceSettings(models.Model):
         """Enforce singleton: always id=1."""
         self.pk = 1
         super().save(*args, **kwargs)
+
+
+
+class MonthlyCharge(LoggedModel):
+    """Charge de fonctionnement (loyer, salaires, électricité…) saisie par la
+    comptabilité, pour l'analytique : ponctuelle (un mois) ou récurrente
+    (chaque mois depuis `month`, jusqu'à `end_month` inclus si renseigné)."""
+
+    class Category(models.TextChoices):
+        LOYER = 'LOYER', 'Loyer et charges locatives'
+        SALAIRES = 'SALAIRES', 'Salaires et charges sociales'
+        ENERGIE = 'ENERGIE', 'Électricité et eau'
+        TELECOM = 'TELECOM', 'Internet et téléphone'
+        LOGICIELS = 'LOGICIELS', 'Logiciels et abonnements'
+        TRANSPORT = 'TRANSPORT', 'Transport et déplacements'
+        FOURNITURES = 'FOURNITURES', 'Fournitures et petit matériel'
+        IMPOTS = 'IMPOTS', 'Impôts et taxes'
+        AUTRE = 'AUTRE', 'Autre'
+
+    label = models.CharField(max_length=150)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.AUTRE)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    # Premier jour du mois concerné (ou du premier mois pour une charge récurrente).
+    month = models.DateField()
+    recurring = models.BooleanField(default=False)
+    end_month = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='monthly_charges')
+
+    class Meta(LoggedModel.Meta):
+        ordering = ['-month', 'label']
+
+    def __str__(self):
+        return f'{self.label} ({self.month:%m/%Y})'
+
+    def save(self, *args, **kwargs):
+        self.month = self.month.replace(day=1)
+        if self.end_month:
+            self.end_month = self.end_month.replace(day=1)
+        super().save(*args, **kwargs)

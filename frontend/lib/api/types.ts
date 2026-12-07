@@ -1030,7 +1030,15 @@ export interface FinanceDashboard {
   dso_days: number | null;
   executed_disbursements_by_project: Record<string, string>;
   /** Taxes collectées sur les factures émises (hors brouillons). */
-  taxes?: { year: number; this_year: InvoiceTaxTotals; all_time: InvoiceTaxTotals };
+  taxes?: { year: number; this_year: InvoiceTaxTotals; all_time: InvoiceTaxTotals; period?: InvoiceTaxTotals };
+  /** Période analysée (mois, trimestre, semestre, année). */
+  period?: { type: string; year: number; index: number; label: string; start: string; end: string };
+  cashed_in?: string;
+  paid_out?: string;
+  charges?: string;
+  charges_by_category?: Record<string, string>;
+  net?: string;
+  disbursements_by_project?: Record<string, string>;
 }
 
 export interface InvoiceTaxTotals {

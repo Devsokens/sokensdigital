@@ -51,6 +51,7 @@ export const PERMISSION_MODULES: PermissionModule[] = [
   { key: "tva", label: "Fiscalité (TPS)", section: "Finance & Comptabilité" },
   { key: "achats", label: "Opérations d'achats", section: "Finance & Comptabilité" },
   { key: "tresorerie", label: "Trésorerie (caisse & banque)", section: "Finance & Comptabilité" },
+  { key: "charges", label: "Charges mensuelles", section: "Finance & Comptabilité" },
   { key: "tickets", label: "Tickets", section: "Support Client" },
   { key: "base-connaissances", label: "Base de connaissances", section: "Support Client" },
   { key: "parametres", label: "Paramètres", section: "Paramètres" },

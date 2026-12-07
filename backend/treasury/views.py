@@ -1,6 +1,8 @@
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
+from decimal import Decimal
+
 from django.utils import timezone
 from django.http import FileResponse
 from datetime import date, timedelta
@@ -35,6 +37,33 @@ class IsCaissierFinanceOrAdmin(permissions.BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         return has_role(request.user, ROLE_CAISSIER, ROLE_COMPTABLE, ROLE_SUPER_ADMIN)
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated, IsCaissierFinanceOrAdmin])
+def cash_balance_view(request):
+    """Solde de la caisse physique : entrées − sorties (toutes pièces), et
+    le détail du jour. Mis à jour à chaque encaissement ou décaissement."""
+    from django.db.models import Sum
+    from treasury.models import CashEntry
+    today = timezone.localdate()
+
+    def total(qs):
+        return qs.aggregate(t=Sum('amount'))['t'] or Decimal('0')
+
+    entries = CashEntry.objects.all()
+    cash_in = total(entries.filter(type=CashEntry.Type.ENTREE))
+    cash_out = total(entries.filter(type=CashEntry.Type.SORTIE))
+    last = entries.order_by('-created_at').first()
+    return Response({
+        'balance': str(cash_in - cash_out),
+        'total_in': str(cash_in),
+        'total_out': str(cash_out),
+        'today_in': str(total(entries.filter(type=CashEntry.Type.ENTREE, date=today))),
+        'today_out': str(total(entries.filter(type=CashEntry.Type.SORTIE, date=today))),
+        'unreconciled': entries.filter(reconciled_at__isnull=True).count(),
+        'last_movement_at': last.created_at.isoformat() if last else None,
+    })
 
 
 @api_view(['GET'])
