@@ -203,6 +203,9 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
   }
   const methods = (c.payment_methods ?? "").trim();
   scheduleText += methods ? `, ${methods}.` : ".";
+  // 7.3 : chaque taxe nommée avec son taux (« la TPS de 9,5 %, la CSS de 1 % »).
+  const taxItems = (settings.taxes ?? []).map((t) => `la ${t.name} de ${num(String(t.percent).replace(",", "."))} %`);
+  const invoiceTaxes = taxItems.length ? `${taxItems.join(", ")}, ` : "";
   // Taxes de la liste des paramètres des documents (TPS, CSS, autres).
   const taxNames = (settings.taxes ?? []).map((t) => `${t.name} ${num(String(t.percent).replace(",", "."))} %`).join(", ");
   const taxes = !taxNames
@@ -214,7 +217,7 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
     { t: "article", text: "Article 7 – Prix et modalités de paiement" },
     { t: "p", text: `**7.1 Prix.** En contrepartie des prestations, le Client verse au Prestataire la somme de ${price} ${basis}, selon l’échéancier de l’article 7.3, détaillé en Annexe 2.` },
     { t: "p", text: `**7.2 Taxes.** ${taxes} Chaque Partie supporte les impôts et taxes qui lui incombent selon la législation fiscale gabonaise. Si le Client est tenu d’opérer une retenue à la source, il la déduit du paiement et en remet justificatif au Prestataire.` },
-    { t: "p", text: `**7.3 Facturation et paiement.** Le Prestataire émet une facture mentionnant son identité, son NIF et son numéro RCCM, la désignation des prestations, le montant hors taxes, le détail des taxes et le montant total. ${scheduleText}` },
+    { t: "p", text: `**7.3 Facturation et paiement.** Le Prestataire émet une facture mentionnant son identité, son NIF et son numéro RCCM, la désignation des prestations, le montant hors taxes, ${invoiceTaxes}et le montant total. ${scheduleText}` },
     { t: "p", text: `**7.4 Retard de paiement.** Tout retard de paiement entraîne de plein droit, après mise en demeure restée sans effet pendant 8 jours, des pénalités de retard au taux de ${num(c.late_penalty_rate || 2)} % par mois, sans préjudice de tous autres droits du Prestataire.` },
   );
 
@@ -236,7 +239,7 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
     { t: "article", text: "Article 8 – Frais et débours" },
     { t: "p", text: expenses },
     { t: "article", text: "Article 9 – Confidentialité" },
-    { t: "p", text: `Chaque Partie s’engage à garder strictement confidentielles les informations de toute nature (techniques, commerciales, financières, personnelles) dont elle a connaissance du fait du contrat, et à ne les utiliser que pour son exécution. Cette obligation s’applique pendant toute la durée du contrat et pendant ${c.confidentiality_years || 5} ans après son terme. Elle ne s’applique pas aux informations tombées dans le domaine public sans faute de la Partie qui les détient, ni à celles dont la loi ou une décision de justice impose la divulgation.` },
+    { t: "p", text: `Chaque Partie s’engage à garder strictement confidentielles les informations de toute nature (techniques, commerciales, financières, personnelles) dont elle a connaissance du fait du contrat, et à ne les utiliser que pour son exécution. Cette obligation s’applique pendant toute la durée du contrat et reste sous réserve de l’autorisation dudit client même après son terme. Elle ne s’applique pas aux informations tombées dans le domaine public sans faute de la Partie qui les détient, ni à celles dont la loi ou une décision de justice impose la divulgation.` },
     { t: "sub", text: "Protection des données à caractère personnel" },
     { t: "p", text: "Lorsque l’exécution du contrat implique le traitement de données à caractère personnel, chaque Partie s’engage à respecter la législation gabonaise en vigueur sur la protection de ces données, à ne les traiter que sur instruction documentée du Client et pour les finalités du contrat, à en assurer la sécurité et à les restituer ou les détruire à la fin du contrat." },
     { t: "article", text: "Article 10 – Responsabilité et assurance" },

@@ -554,9 +554,6 @@ export function ContractEditor({ contract, initialType = "PRESTATION" }: { contr
                     <input type="number" min={0} value={form.expenses_threshold ?? ""} onChange={(e) => set({ expenses_threshold: e.target.value || null })} className={inputClass} />
                   </Field>
                 )}
-                <Field label="Confidentialité après le terme (ans)">
-                  <input type="number" min={0} value={form.confidentiality_years} onChange={(e) => set({ confidentiality_years: Number(e.target.value) || 0 })} className={inputClass} />
-                </Field>
                 <Field label="Responsabilité limitée…" className="sm:col-span-2">
                   <input value={form.liability_cap} onChange={(e) => set({ liability_cap: e.target.value })} placeholder="au montant total du prix du contrat" className={inputClass} />
                 </Field>

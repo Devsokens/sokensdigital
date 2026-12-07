@@ -216,6 +216,9 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
         )
     methods = (c.get('payment_methods') or '').strip()
     schedule_text += f', {methods}.' if methods else '.'
+    # 7.3 : chaque taxe nommée avec son taux (« la TPS de 9,5 %, la CSS de 1 % »).
+    tax_items = [f"la {t['name']} de {_number(t['percent'])} %" for t in (settings.get('taxes') or [])]
+    invoice_taxes = ', '.join(tax_items) + ', ' if tax_items else ''
     # Taxes de la liste des paramètres des documents (TPS, CSS, autres).
     tax_names = ', '.join(f"{t['name']} {_number(t['percent'])} %" for t in (settings.get('taxes') or []))
     if not tax_names:
@@ -228,7 +231,7 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
         {'t': 'article', 'text': 'Article 7 – Prix et modalités de paiement'},
         {'t': 'p', 'text': f'**7.1 Prix.** En contrepartie des prestations, le Client verse au Prestataire la somme de {price} {basis}, selon l’échéancier de l’article 7.3, détaillé en Annexe 2.'},
         {'t': 'p', 'text': f'**7.2 Taxes.** {taxes} Chaque Partie supporte les impôts et taxes qui lui incombent selon la législation fiscale gabonaise. Si le Client est tenu d’opérer une retenue à la source, il la déduit du paiement et en remet justificatif au Prestataire.'},
-        {'t': 'p', 'text': f'**7.3 Facturation et paiement.** Le Prestataire émet une facture mentionnant son identité, son NIF et son numéro RCCM, la désignation des prestations, le montant hors taxes, le détail des taxes et le montant total. {schedule_text}'},
+        {'t': 'p', 'text': f'**7.3 Facturation et paiement.** Le Prestataire émet une facture mentionnant son identité, son NIF et son numéro RCCM, la désignation des prestations, le montant hors taxes, {invoice_taxes}et le montant total. {schedule_text}'},
         {'t': 'p', 'text': f"**7.4 Retard de paiement.** Tout retard de paiement entraîne de plein droit, après mise en demeure restée sans effet pendant 8 jours, des pénalités de retard au taux de {_number(c.get('late_penalty_rate') or 2)} % par mois, sans préjudice de tous autres droits du Prestataire."},
     ]
 
@@ -241,7 +244,6 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
             expenses += '.'
     else:
         expenses = 'Les frais de déplacement, d’hébergement et autres débours engagés pour l’exécution des prestations ne sont pas pris en charge par le Client.'
-    years = c.get('confidentiality_years') or 5
     liability = (c.get('liability_cap') or '').strip() or 'au montant total du prix du contrat'
     insurance = (c.get('insurance') or '').strip()
     responsibility = (
@@ -254,7 +256,7 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
         {'t': 'article', 'text': 'Article 8 – Frais et débours'},
         {'t': 'p', 'text': expenses},
         {'t': 'article', 'text': 'Article 9 – Confidentialité'},
-        {'t': 'p', 'text': f'Chaque Partie s’engage à garder strictement confidentielles les informations de toute nature (techniques, commerciales, financières, personnelles) dont elle a connaissance du fait du contrat, et à ne les utiliser que pour son exécution. Cette obligation s’applique pendant toute la durée du contrat et pendant {years} ans après son terme. Elle ne s’applique pas aux informations tombées dans le domaine public sans faute de la Partie qui les détient, ni à celles dont la loi ou une décision de justice impose la divulgation.'},
+        {'t': 'p', 'text': f'Chaque Partie s’engage à garder strictement confidentielles les informations de toute nature (techniques, commerciales, financières, personnelles) dont elle a connaissance du fait du contrat, et à ne les utiliser que pour son exécution. Cette obligation s’applique pendant toute la durée du contrat et reste sous réserve de l’autorisation dudit client même après son terme. Elle ne s’applique pas aux informations tombées dans le domaine public sans faute de la Partie qui les détient, ni à celles dont la loi ou une décision de justice impose la divulgation.'},
         {'t': 'sub', 'text': 'Protection des données à caractère personnel'},
         {'t': 'p', 'text': 'Lorsque l’exécution du contrat implique le traitement de données à caractère personnel, chaque Partie s’engage à respecter la législation gabonaise en vigueur sur la protection de ces données, à ne les traiter que sur instruction documentée du Client et pour les finalités du contrat, à en assurer la sécurité et à les restituer ou les détruire à la fin du contrat.'},
         {'t': 'article', 'text': 'Article 10 – Responsabilité et assurance'},

@@ -47,7 +47,7 @@ export function FinanceDashboard() {
         </div>
         <div className={cardClass}>
           <p className="text-xs text-neutral-500">Résultat brut (produits − charges)</p>
-          <p className="mt-1 text-2xl font-semibold text-neutral-900">{data.gross_result} €</p>
+          <p className="mt-1 text-2xl font-semibold text-neutral-900">{formatFcfa(data.gross_result)}</p>
         </div>
         <div className={cardClass}>
           <p className="text-xs text-neutral-500">DSO moyen (délai de paiement)</p>
@@ -95,7 +95,7 @@ export function FinanceDashboard() {
             {disbursementRows.map(([projectId, total]) => (
               <li key={projectId} className="flex justify-between text-neutral-700">
                 <span className="text-neutral-400">{projectId}</span>
-                <span className="text-neutral-900">{total} €</span>
+                <span className="text-neutral-900">{formatFcfa(total)}</span>
               </li>
             ))}
           </ul>
