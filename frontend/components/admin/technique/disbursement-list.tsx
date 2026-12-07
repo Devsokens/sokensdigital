@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Eye, Loader2, Paperclip, Plus, Trash2, Upload } from "lucide-react";
+import { Eye, Loader2, Paperclip, Plus, Trash2, Upload, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTrigger, SheetContent } from "@/components/ui/sheet";
 import { Modal, ModalTrigger, ModalContent, ModalClose } from "@/components/ui/modal";
@@ -15,6 +15,7 @@ import { profileRoles } from "@/lib/firebase/types";
 import {
   approveDisbursementRequest,
   createDisbursementRequest,
+  updateDisbursementRequest,
   executeDisbursementRequest,
   listDisbursementRequests,
   uploadDisbursementQuote,
@@ -85,6 +86,7 @@ export function DisbursementList({ mode = "department", departmentLabel }: { mod
   const [open, setOpen] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const [viewing, setViewing] = useState<DisbursementRequest | null>(null);
+  const [editing, setEditing] = useState<DisbursementRequest | null>(null);
 
   const myRoles = profileRoles(profile);
   const isGerant = useIsGerant();
@@ -175,9 +177,25 @@ export function DisbursementList({ mode = "department", departmentLabel }: { mod
         </Sheet>
       </div>
 
+      {editing && (
+        <Sheet open onOpenChange={(o) => !o && setEditing(null)}>
+          <SheetContent title={`Modifier le besoin ${editing.reference ?? ""}`} className="max-w-3xl">
+            <BesoinForm
+              projects={projects}
+              initial={editing}
+              onCancel={() => setEditing(null)}
+              onSaved={() => {
+                setEditing(null);
+                load();
+              }}
+            />
+          </SheetContent>
+        </Sheet>
+      )}
+
       <div className="overflow-x-auto rounded-xl border border-neutral-200 shadow-sm">
         <table className="table-responsive w-full text-sm">
-          <thead className="bg-neutral-50 text-left text-xs text-neutral-500 uppercase">
+          <thead className="bg-neutral-50 text-left text-xs text-neutral-700 uppercase">
             <tr>
               <th className="px-4 py-3 font-medium">Réf.</th>
               <th className="px-4 py-3 font-medium">Besoin</th>
@@ -248,6 +266,16 @@ export function DisbursementList({ mode = "department", departmentLabel }: { mod
                       >
                         <Eye className="size-3.5" /> Voir
                       </button>
+                      {/* Modifiable par son émetteur tant que ni le RCF ni le Gérant ne l'a validé. */}
+                      {myId && req.requested_by?.id === myId && req.status === "EN_ATTENTE_RCF" && !req.rcf_decided_by && (
+                        <button
+                          type="button"
+                          onClick={() => setEditing(req)}
+                          className="flex items-center gap-1 rounded-full border border-primary/40 px-3 py-1 text-xs text-primary hover:bg-primary/5"
+                        >
+                          <Pencil className="size-3.5" /> Modifier
+                        </button>
+                      )}
                       {isFinanceView && (req.status === "APPROUVE" || req.status === "EXECUTE") && (
                         <AttachmentsButton
                           target="finance.disbursementrequest"
@@ -404,13 +432,19 @@ function lineTotal(line: LineDraft) {
   return Number.isFinite(quantity) && Number.isFinite(unitPrice) ? quantity * unitPrice : 0;
 }
 
-function BesoinForm({ projects, onSaved, onCancel }: { projects: Project[]; onSaved: () => void; onCancel: () => void }) {
-  const [requestDate, setRequestDate] = useState(todayIso);
-  const [projectId, setProjectId] = useState<string | null>(null);
+function BesoinForm({
+  projects, onSaved, onCancel, initial,
+}: { projects: Project[]; onSaved: () => void; onCancel: () => void; initial?: DisbursementRequest }) {
+  const [requestDate, setRequestDate] = useState(initial?.request_date ?? todayIso);
+  const [projectId, setProjectId] = useState<string | null>(initial?.project ?? null);
   const [users, setUsers] = useState<UserBrief[]>([]);
-  const [beneficiaryId, setBeneficiaryId] = useState<string | null>(null);
-  const nextKey = useRef(1);
-  const [lines, setLines] = useState<LineDraft[]>([{ key: 0, label: "", quantity: "1", unitPrice: "" }]);
+  const [beneficiaryId, setBeneficiaryId] = useState<string | null>(initial?.beneficiary_user?.id ?? null);
+  const nextKey = useRef(Math.max(1, initial?.lines.length ?? 1));
+  const [lines, setLines] = useState<LineDraft[]>(
+    initial && initial.lines.length > 0
+      ? initial.lines.map((l, i) => ({ key: i, label: l.label, quantity: String(l.quantity), unitPrice: String(l.unit_price) }))
+      : [{ key: 0, label: "", quantity: "1", unitPrice: "" }],
+  );
   const [quotes, setQuotes] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -450,12 +484,13 @@ function BesoinForm({ projects, onSaved, onCancel }: { projects: Project[]; onSa
     }
     setSaving(true);
     try {
-      const created = await createDisbursementRequest({
+      const payload = {
         request_date: requestDate,
         project_id: projectId,
         beneficiary_user_id: beneficiaryId,
         lines: filled.map((l) => ({ label: l.label.trim(), quantity: l.quantity, unit_price: l.unitPrice })),
-      });
+      };
+      const created = initial ? await updateDisbursementRequest(initial.id, payload) : await createDisbursementRequest(payload);
       // Les devis ont besoin de l'id du besoin : envoyés juste après.
       const failed: string[] = [];
       for (const file of quotes) {
@@ -528,7 +563,7 @@ function BesoinForm({ projects, onSaved, onCancel }: { projects: Project[]; onSa
         <span className={labelClass}>Lignes du besoin</span>
         <div className="overflow-x-auto rounded-lg border border-neutral-200">
           <table className="w-full min-w-[560px] text-sm">
-            <thead className="bg-neutral-50 text-left text-[11px] text-neutral-500 uppercase">
+            <thead className="bg-neutral-50 text-left text-[11px] text-neutral-700 uppercase">
               <tr>
                 <th className="px-3 py-2 font-medium">Intitulé</th>
                 <th className="w-24 px-3 py-2 font-medium">Unités</th>
@@ -545,7 +580,7 @@ function BesoinForm({ projects, onSaved, onCancel }: { projects: Project[]; onSa
                       value={line.label}
                       onChange={(e) => updateLine(line.key, { label: e.target.value })}
                       placeholder="Ex. Écran 27 pouces"
-                      className="w-full rounded-md border border-neutral-200 px-2.5 py-1.5 text-sm focus:border-primary/50 focus:outline-none"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary/50 focus:outline-none"
                     />
                   </td>
                   <td className="px-2 py-1.5">
@@ -555,7 +590,7 @@ function BesoinForm({ projects, onSaved, onCancel }: { projects: Project[]; onSa
                       step="any"
                       value={line.quantity}
                       onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
-                      className="w-full rounded-md border border-neutral-200 px-2.5 py-1.5 text-sm focus:border-primary/50 focus:outline-none"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary/50 focus:outline-none"
                     />
                   </td>
                   <td className="px-2 py-1.5">
@@ -566,7 +601,7 @@ function BesoinForm({ projects, onSaved, onCancel }: { projects: Project[]; onSa
                       value={line.unitPrice}
                       onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
                       placeholder="FCFA"
-                      className="w-full rounded-md border border-neutral-200 px-2.5 py-1.5 text-sm focus:border-primary/50 focus:outline-none"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary/50 focus:outline-none"
                     />
                   </td>
                   <td className="px-3 py-1.5 text-right font-mono whitespace-nowrap text-neutral-800">{formatFcfa(lineTotal(line))}</td>

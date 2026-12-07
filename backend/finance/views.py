@@ -174,9 +174,41 @@ class CanInitiateDisbursement(permissions.BasePermission):
     create=extend_schema(tags=['Finance & Comptabilité'], summary='Initiate a disbursement request (N1)', description='Chef de Projet only, for a project they lead.'),
     retrieve=extend_schema(tags=['Finance & Comptabilité'], summary='Get a disbursement request'),
 )
-class DisbursementRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
+class DisbursementRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+                                 mixins.UpdateModelMixin, viewsets.GenericViewSet):
     serializer_class = DisbursementRequestSerializer
     permission_classes = [CanInitiateDisbursement]
+
+    def update(self, request, *args, **kwargs):
+        """Modification par son émetteur uniquement, tant que personne ne l'a
+        validée : ni le Responsable Comptabilité & Finance, ni le Gérant."""
+        disbursement = self.get_object()
+        if disbursement.requested_by_id != request.user.id:
+            return Response({'detail': "Seul l'émetteur du besoin peut le modifier."}, status=status.HTTP_403_FORBIDDEN)
+        if disbursement.status != DisbursementRequest.Status.EN_ATTENTE_RCF or disbursement.rcf_decided_by_id:
+            return Response({'detail': 'Ce besoin a déjà été validé ou traité : il ne peut plus être modifié.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        kwargs['partial'] = True
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project:
+            from rest_framework.exceptions import PermissionDenied, ValidationError
+            if project.status == project.Status.ANNULE:
+                raise ValidationError({'project_id': 'Ce projet est annulé : aucun besoin ne peut lui être rattaché.'})
+            user = self.request.user
+            allowed = (
+                project.lead_project_manager_id == user.id
+                or project.memberships.filter(user=user).exists()
+                or has_role(user, ROLE_RESPONSABLE_ADMINISTRATIF, ROLE_SUPER_ADMIN)
+            )
+            if not allowed:
+                raise PermissionDenied("Seuls le chef de projet et les membres de l'équipe du projet peuvent lui rattacher un besoin.")
+        disbursement = serializer.save()
+        from core.models import AuditLog
+        AuditLog.objects.log_action(self.request.user, 'BESOIN_MODIFIE', 'DisbursementRequest', disbursement.pk,
+                                    details={'amount': str(disbursement.amount)}, ip_address=self.request.META.get('REMOTE_ADDR'))
 
     def get_serializer_class(self):
         if self.action == 'list':

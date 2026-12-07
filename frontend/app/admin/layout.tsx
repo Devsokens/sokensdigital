@@ -40,7 +40,11 @@ import { AutoRefresh } from "@/lib/admin/auto-refresh";
  * du champ. Les champs du back-office sont en text-sm (14px) : on les force
  * à 16px sur écran tactile ou étroit, ce qui supprime ce zoom sans bloquer
  * le zoom manuel (accessibilité). */
+// Texte par défaut de l'administration : très foncé en thème clair (et
+// clair en thème sombre, via la variable). Sans ça, tout texte ou champ sans
+// couleur explicite héritait du texte presque blanc du site vitrine.
 const ADMIN_SURFACE_CSS = `html:root, html:root body { background-color: var(--color-white); }
+html:root body { color: var(--color-neutral-900); }
 @media (max-width: 1023px), (pointer: coarse) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea, [contenteditable=true] { font-size: 16px !important; }
 }`;

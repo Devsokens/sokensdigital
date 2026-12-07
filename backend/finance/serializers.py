@@ -127,6 +127,19 @@ class DisbursementRequestSerializer(serializers.ModelSerializer):
         ])
         return request
 
+    def update(self, instance, validated_data):
+        # Lignes remplacées en bloc (montant et motif recalculés par validate).
+        lines = validated_data.pop('lines', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if lines is not None:
+            instance.lines.all().delete()
+            DisbursementLine.objects.bulk_create([
+                DisbursementLine(request=instance, order=index, **line) for index, line in enumerate(lines)
+            ])
+        return instance
+
 
 class DisbursementRequestListSerializer(DisbursementRequestSerializer):
     """Liste : le nombre de devis seulement — signer l'URL de chaque devis

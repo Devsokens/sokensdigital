@@ -256,6 +256,32 @@ class DisbursementRequestViewSetTests(APITestCase):
         self.assertEqual(client.post(url, ok, format='json').status_code, 200)  # palier RCF
         self.assertEqual(client.post(url, ok, format='json').status_code, 403)  # pas aussi le palier Gérant
 
+    def test_requester_can_edit_until_first_validation(self):
+        requester = User.objects.create(email='edit-besoin@sokensdigital.com', first_name='Req')
+        _give_role(requester, ROLE_DEVELOPER)
+        other = User.objects.create(email='other-besoin@sokensdigital.com')
+        _give_role(other, ROLE_DEVELOPER)
+        rcf = User.objects.create(email='rcf-edit@sokensdigital.com', is_rcf=True)
+        _give_role(rcf, ROLE_COMPTABLE)
+        disbursement = DisbursementRequest.objects.create(
+            requested_by=requester, amount=1000, beneficiary='X', reason='Y', assigned_rcf=rcf,
+        )
+        url = f'/api/v1/finance/disbursement-requests/{disbursement.id}/'
+        payload = {'lines': [{'label': 'Écran', 'quantity': '2', 'unit_price': '50000'}], 'beneficiary': 'Req'}
+        client = APIClient()
+        client.force_authenticate(user=other)
+        self.assertIn(client.patch(url, payload, format='json').status_code, (403, 404))  # pas l'émetteur
+        client.force_authenticate(user=requester)
+        response = client.patch(url, payload, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Decimal(response.json()['amount']), Decimal('100000.00'))
+        self.assertEqual(len(response.json()['lines']), 1)
+        # Validé par le RCF : plus modifiable.
+        rcf_client = APIClient()
+        rcf_client.force_authenticate(user=rcf)
+        rcf_client.post(f'{url}approve/', {'decision': 'APPROUVE', 'signature': SIG}, format='json')
+        self.assertEqual(client.patch(url, payload, format='json').status_code, 400)
+
     def test_chef_cannot_approve(self):
         disbursement = DisbursementRequest.objects.create(
             project=self.project_a, requested_by=self.chef_a, amount=1000, beneficiary='X', reason='Y',

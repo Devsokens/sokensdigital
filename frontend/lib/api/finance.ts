@@ -52,6 +52,15 @@ export function createDisbursementRequest(data: {
   });
 }
 
+/** Modification d'un besoin par son émetteur, tant qu'il n'est pas validé. */
+export function updateDisbursementRequest(id: string, data: Parameters<typeof createDisbursementRequest>[0]) {
+  return apiFetch<DisbursementRequest>(`${DISBURSEMENTS}/${id}/`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
 async function authHeaders(): Promise<Record<string, string>> {
   const { auth } = await import("@/lib/firebase/config");
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
