@@ -41,6 +41,7 @@ import { profileRoles, type ChatMessage, type ChatRoom, type LinkedEntityType, t
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { listProjects } from "@/lib/api/projects";
 import { listLeads, listQuotes } from "@/lib/api/marketing";
+import { AttachmentImage, LinkPreviewCard, Linkified, firstUrl } from "@/components/admin/messaging/link-preview";
 
 /* Messagerie au format des applications de messagerie mobiles :
  * - liste des discussions à gauche (plein écran sur mobile), filtres en
@@ -706,7 +707,15 @@ function MessageBubble({
 
           {showAuthor && !isSelf && <p className={cn("mb-0.5 text-[13px] font-medium", authorColor)}>{message.authorName}</p>}
 
-          {message.attachment && (
+          {message.attachment && roomId && message.attachment.contentType?.startsWith("image/") && (
+            <AttachmentImage
+              roomId={roomId}
+              messageId={message.id}
+              name={message.attachment.name}
+              onOpen={() => openChatAttachment(roomId, message.id)}
+            />
+          )}
+          {message.attachment && !(roomId && message.attachment.contentType?.startsWith("image/")) && (
             <a
               href={message.attachment.url}
               target="_blank"
@@ -744,8 +753,10 @@ function MessageBubble({
             </Link>
           )}
 
+          {firstUrl(message.text) && <LinkPreviewCard url={firstUrl(message.text)!} tone={isSelf ? "out" : "in"} />}
+
           <p className="text-[14.2px] leading-[19px] break-words whitespace-pre-wrap text-(--wa-text)">
-            {message.text}
+            <Linkified text={message.text} />
             {/* Réserve la place de l'heure en bas à droite, comme dans une bulle de messagerie. */}
             <span className="inline-block w-[70px]" aria-hidden />
           </p>
@@ -900,9 +911,22 @@ function Composer({
   }
 
   const canSend = Boolean(draft.trim() || pendingAttachment);
+  // Aperçu du premier lien saisi, après une courte pause de frappe.
+  const [typedUrl, setTypedUrl] = useState<string | null>(null);
+  const [dismissedUrl, setDismissedUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTypedUrl(firstUrl(draft)), 600);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+  const composerUrl = typedUrl && typedUrl !== dismissedUrl && firstUrl(draft) === typedUrl ? typedUrl : null;
 
   return (
     <div>
+      {composerUrl && (
+        <div className="mb-2">
+          <LinkPreviewCard url={composerUrl} tone="composer" onDismiss={() => setDismissedUrl(composerUrl)} />
+        </div>
+      )}
       {(pendingAttachment || pendingLink) && (
         <div className="mb-2 space-y-1">
           {pendingAttachment && (

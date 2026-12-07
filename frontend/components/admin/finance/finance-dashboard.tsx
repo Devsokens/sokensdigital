@@ -46,7 +46,7 @@ export function FinanceDashboard() {
     [period, year, index],
   );
 
-  useAutoRefresh(() => load().catch(() => {}));
+  useAutoRefresh(() => load().catch(() => {}), ["finance", "treasury"]);
   useEffect(() => {
     load().catch(() => setError("Impossible de charger le tableau de bord financier."));
   }, [load]);

@@ -80,9 +80,10 @@ function CaissePanel() {
   const [exporting, setExporting] = useState(false);
   const [balance, setBalance] = useState<CashBalance | null>(null);
 
-  // Le solde est relu à chaque chargement : après une entrée (encaissement),
-  // une sortie (décaissement), un rapprochement ou une actualisation.
-  useAutoRefresh(() => load());
+  // Le solde est relu juste après une pièce (encaissement / décaissement) ou un
+  // rapprochement fait ici, et quand la trésorerie change ailleurs (autre
+  // poste) — jamais pour une modification sans rapport.
+  useAutoRefresh(() => load(), ["treasury"]);
   async function load() {
     try {
       const [res, bal] = await Promise.all([listCashEntries(), getCashBalance().catch(() => null)]);

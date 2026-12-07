@@ -204,6 +204,7 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
+        'link_preview': '60/min',
         'anon': os.environ.get('THROTTLE_RATE_ANON', '100/hour'),
         'user': os.environ.get('THROTTLE_RATE_USER', '2000/hour'),
         'public_write': os.environ.get('THROTTLE_RATE_PUBLIC_WRITE', '10/hour'),

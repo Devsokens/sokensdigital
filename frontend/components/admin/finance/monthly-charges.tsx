@@ -22,7 +22,7 @@ export function MonthlyCharges() {
   const [editing, setEditing] = useState<Partial<MonthlyCharge> | null>(null);
   const [toDelete, setToDelete] = useState<MonthlyCharge | null>(null);
 
-  useAutoRefresh(() => load());
+  useAutoRefresh(() => load(), ["finance"]);
   async function load() {
     try {
       const res = await listMonthlyCharges();

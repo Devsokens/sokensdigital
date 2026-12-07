@@ -1,3 +1,4 @@
+from rest_framework.throttling import ScopedRateThrottle
 import logging
 from datetime import date, datetime, timedelta
 from datetime import timezone as dt_timezone
@@ -195,6 +196,27 @@ def _can_access_room(user, room_id: str) -> bool:
 # firestore.rules impose createdAt == request.time, un message ne peut donc
 # pas être antidaté.
 CHAT_ROOM_FOLDERS_SINCE = datetime(2026, 11, 17, tzinfo=dt_timezone.utc)
+
+
+class LinkPreviewView(APIView):
+    """Aperçu d'un lien de la messagerie (voir core.link_preview pour les
+    protections contre les requêtes vers des adresses internes)."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'link_preview'
+
+    def get(self, request):
+        from core.link_preview import UnsafeURL, get_link_preview
+        url = (request.query_params.get('url') or '').strip()
+        if not url:
+            return Response({'detail': 'url est requis.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            return Response(get_link_preview(url))
+        except UnsafeURL as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception:
+            return Response({'detail': 'Aperçu indisponible.'}, status=status.HTTP_502_BAD_GATEWAY)
 
 
 class ChatRoomsEnsureView(APIView):

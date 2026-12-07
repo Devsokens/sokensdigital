@@ -40,15 +40,24 @@ function userIsBusy(): boolean {
   return Boolean(document.querySelector('[role="dialog"], [data-popup-open], [data-open]'));
 }
 
-/** Recharge les données de l'écran à chaque signal d'actualisation. */
-export function useAutoRefresh(callback: () => unknown) {
+type RefreshDetail = { scopes: string[] | "all" };
+
+/** Recharge les données de l'écran à chaque signal d'actualisation.
+ * `scopes` (modules Django : "finance", "treasury"…) : ne recharger que si
+ * l'un d'eux a changé — moins de requêtes pour les écrans spécialisés. Sans
+ * `scopes`, l'écran suit toute modification. */
+export function useAutoRefresh(callback: () => unknown, scopes?: string[]) {
   const ref = useRef(callback);
+  const scopesKey = scopes?.join(",") ?? "";
   useEffect(() => {
     ref.current = callback;
   });
   useEffect(() => {
-    const handler = () => {
+    const wanted = scopesKey ? scopesKey.split(",") : null;
+    const handler = (event: Event) => {
       if (!navigator.onLine) return;
+      const changed = (event as CustomEvent<RefreshDetail>).detail?.scopes ?? "all";
+      if (wanted && changed !== "all" && !wanted.some((s) => changed.includes(s))) return;
       try {
         const result = ref.current();
         if (result && typeof (result as Promise<unknown>).catch === "function") {
@@ -60,7 +69,7 @@ export function useAutoRefresh(callback: () => unknown) {
     };
     window.addEventListener(REFRESH_EVENT, handler);
     return () => window.removeEventListener(REFRESH_EVENT, handler);
-  }, []);
+  }, [scopesKey]);
 }
 
 export function AutoRefresh() {
@@ -76,11 +85,15 @@ export function AutoRefresh() {
     let hiddenSince = 0;
     let lastEmit = Date.now();
     let dataVersion: string | null = null;
+    let scopeVersions: Record<string, string> = {};
     let refreshPending = false;
-    const emit = () => {
+    // Modules modifiés depuis le dernier signal ("all" : tout recharger).
+    let pendingScopes: Set<string> | "all" = new Set();
+    const emit = (scopes: string[] | "all" = "all") => {
       lastEmit = Date.now();
       refreshPending = false;
-      window.dispatchEvent(new Event(REFRESH_EVENT));
+      pendingScopes = new Set();
+      window.dispatchEvent(new CustomEvent<RefreshDetail>(REFRESH_EVENT, { detail: { scopes } }));
     };
 
     // Réponse minuscule et gratuite côté serveur (ni base ni Redis).
@@ -88,10 +101,20 @@ export function AutoRefresh() {
       try {
         const res = await fetch(`${API_BASE_URL}/api/v1/changes/`, { cache: "no-store" });
         if (!res.ok) return;
-        const { v } = (await res.json()) as { v?: string };
+        const { v, s } = (await res.json()) as { v?: string; s?: Record<string, string> };
         if (!v) return;
-        if (dataVersion !== null && v !== dataVersion) refreshPending = true;
+        if (dataVersion !== null && v !== dataVersion) {
+          refreshPending = true;
+          if (!s || pendingScopes === "all") {
+            pendingScopes = "all";
+          } else {
+            for (const [scope, version] of Object.entries(s)) {
+              if (scopeVersions[scope] !== version) pendingScopes.add(scope);
+            }
+          }
+        }
         dataVersion = v;
+        if (s) scopeVersions = s;
       } catch {
         /* serveur endormi ou hors ligne : on réessaiera */
       }
@@ -101,7 +124,8 @@ export function AutoRefresh() {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
       await checkDataVersion();
       if (userIsBusy()) return;
-      if (refreshPending || Date.now() - lastEmit > SAFETY_REFRESH_MS) emit();
+      if (refreshPending) emit(pendingScopes === "all" ? "all" : [...pendingScopes]);
+      else if (Date.now() - lastEmit > SAFETY_REFRESH_MS) emit("all");
     }, DATA_INTERVAL_MS);
     checkDataVersion();
 

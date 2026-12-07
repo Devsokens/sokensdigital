@@ -37,7 +37,8 @@ const CSP_DIRECTIVES = [
   // next/font/google auto-heberge les fichiers au build, donc pas de gstatic.
   "font-src 'self' data:",
   // Cloudinary et Supabase Storage servent les visuels et les pieces jointes.
-  `img-src 'self' data: blob: https://res.cloudinary.com https://*.supabase.co ${R2_SOURCES}`,
+  // https: — aperçus de liens de la messagerie (images des sites partagés).
+  `img-src 'self' data: blob: https: ${R2_SOURCES}`,
   `media-src 'self' https://res.cloudinary.com https://*.supabase.co ${R2_SOURCES}`,
   [
     "connect-src 'self'",

@@ -31,6 +31,9 @@ logger = logging.getLogger('performance')
 
 BOOT_ID = uuid.uuid4().hex[:8]
 _counter = 0
+# Compteur par module (app Django : finance, treasury…) : un écran qui
+# n'affiche que la caisse ne se recharge que si la trésorerie a changé.
+_scopes: dict[str, int] = {}
 _lock = threading.Lock()
 
 # Écritures qui ne changent rien à ce qu'affichent les écrans.
@@ -46,8 +49,10 @@ def _bump(sender, **kwargs):
     global _counter
     if sender._meta.model_name in IGNORED_MODELS:
         return
+    app = sender._meta.app_label
     with _lock:
         _counter += 1
+        _scopes[app] = _scopes.get(app, 0) + 1
 
 
 def connect_change_signals():
@@ -67,7 +72,9 @@ def current_version() -> str:
 def changes(request):
     """Version des données : change à chaque écriture. Public et sans
     contenu (un simple compteur), pour rester gratuit à interroger."""
-    response = Response({'v': current_version()})
+    with _lock:
+        scopes = {app: f'{BOOT_ID}-{n}' for app, n in _scopes.items()}
+    response = Response({'v': current_version(), 'b': BOOT_ID, 's': scopes})
     response['Cache-Control'] = 'no-store'
     return response
 
