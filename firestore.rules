@@ -27,6 +27,12 @@ service cloud.firestore {
 
     // Seul le Super-Admin attribue ou retire des rôles — jamais ceux d'un
     // AUTRE Super-Admin (règle stricte).
+    // Membres ajoutés à un salon (Resp. des Opérations / Gérant, via Django).
+    function isAddedMember(roomData) {
+      return roomData.roomType != 'DIRECT' && roomData.roomType != 'COMPANY' &&
+        roomData.get('extraMemberUids', []) is list && request.auth.uid in roomData.get('extraMemberUids', []);
+    }
+
     function isSuperAdmin() {
       return getUserData() != null && (
         getUserData().role == 'SUPER_ADMIN' ||
@@ -99,6 +105,7 @@ service cloud.firestore {
       // the client as permission-denied instead of a clean "not found".
       allow read: if isAuth() && (
         resource == null ||
+        isAddedMember(resource.data) ||
         resource.data.roomType == 'COMPANY' ||
         (resource.data.roomType == 'DEPARTMENT' && resource.data.departmentId == getUserData().departmentId) ||
         (resource.data.roomType == 'PROJECT' && request.auth.uid in resource.data.memberUids) ||
@@ -127,6 +134,7 @@ service cloud.firestore {
         // par type de salon que pour la lecture du salon lui-même et pour
         // la création d'un message (juste en dessous).
         allow read: if isAuth() && (
+          isAddedMember(get(/databases/$(database)/documents/chatRooms/$(roomId)).data) ||
           (
             get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType == 'COMPANY'
           ) ||
@@ -157,6 +165,7 @@ service cloud.firestore {
         allow create: if isAuth() &&
           request.resource.data.authorUid == request.auth.uid &&
           request.resource.data.createdAt == request.time && (
+          isAddedMember(get(/databases/$(database)/documents/chatRooms/$(roomId)).data) ||
           (
             get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType == 'COMPANY' &&
             (getUserData().role in ['SUPER_ADMIN', 'RESPONSABLE_MARKETING_COM'] || (getUserData().roles is list && ('SUPER_ADMIN' in getUserData().roles || 'RESPONSABLE_MARKETING_COM' in getUserData().roles)))
@@ -185,6 +194,7 @@ service cloud.firestore {
         allow update: if isAuth() &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'pinned', 'pinnedBy', 'pinnedAt']) &&
           (!('pinnedBy' in request.resource.data) || request.resource.data.pinnedBy == null || request.resource.data.pinnedBy == request.auth.uid) && (
+            isAddedMember(get(/databases/$(database)/documents/chatRooms/$(roomId)).data) ||
             (
               get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType == 'COMPANY' &&
               (getUserData().role in ['SUPER_ADMIN', 'RESPONSABLE_MARKETING_COM'] || (getUserData().roles is list && ('SUPER_ADMIN' in getUserData().roles || 'RESPONSABLE_MARKETING_COM' in getUserData().roles)))

@@ -260,6 +260,109 @@ class ChatForwardAttachmentView(APIView):
         })
 
 
+def _can_manage_room_members(user) -> bool:
+    """Ajout / retrait de membres d'un salon : Responsable des Opérations ou
+    Gérant désigné, uniquement."""
+    # Contrôle direct du rôle : has_role() laisserait passer tout Super-Admin,
+    # or ce droit est réservé à ces deux fonctions (décision du 07/12/2026).
+    from core.constants import ROLE_RESPONSABLE_OPERATIONS
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    return bool(getattr(user, 'is_gerant', False)) or user.roles.filter(name=ROLE_RESPONSABLE_OPERATIONS).exists()
+
+
+class ChatRoomMembersView(APIView):
+    """Membres d'un salon : liste visible par tout membre du salon ; ajout et
+    retrait (membres ajoutés à la main) par le Responsable des Opérations ou
+    le Gérant. Salon Entreprise (tout le monde) et discussions privées :
+    pas d'ajout."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _room(self, request, room_id):
+        from core import firestore_client
+        if not _can_access_room(request.user, room_id):
+            return None
+        return firestore_client.get_chat_room(room_id) or None
+
+    @staticmethod
+    def _describe(user, source):
+        name = f'{user.first_name} {user.last_name}'.strip() or user.email
+        return {'uid': user.firebase_uid, 'name': name, 'email': user.email, 'source': source,
+                'department': user.department.name if user.department_id else ''}
+
+    def get(self, request, room_id):
+        room = self._room(request, room_id)
+        if room is None:
+            return Response(status=status.HTTP_403_FORBIDDEN)
+        users = User.objects.filter(is_active=True).exclude(firebase_uid__isnull=True).exclude(firebase_uid='').select_related('department')
+        room_type = room.get('roomType')
+        if room_type == 'COMPANY':
+            base = users
+            source = 'entreprise'
+        elif room_type == 'DEPARTMENT':
+            base = users.filter(department_id=room.get('departmentId')) if room.get('departmentId') else users.none()
+            source = 'département'
+        else:
+            base = users.filter(firebase_uid__in=room.get('memberUids') or [])
+            source = 'projet' if room_type == 'PROJECT' else 'discussion'
+        members = {u.firebase_uid: self._describe(u, source) for u in base}
+        for u in users.filter(firebase_uid__in=room.get('extraMemberUids') or []):
+            members.setdefault(u.firebase_uid, self._describe(u, 'ajouté'))
+        can_manage = _can_manage_room_members(request.user) and room_type not in ('COMPANY', 'DIRECT')
+        return Response({
+            'room_type': room_type,
+            'can_manage': can_manage,
+            'members': sorted(members.values(), key=lambda m: m['name'].lower()),
+        })
+
+    def _change(self, request, room_id, adding: bool):
+        from core import firestore_client
+        from core.notifications import notify
+        if not _can_manage_room_members(request.user):
+            return Response({'detail': 'Réservé au Responsable des Opérations et au Gérant.'}, status=status.HTTP_403_FORBIDDEN)
+        room = self._room(request, room_id)
+        if room is None:
+            return Response(status=status.HTTP_403_FORBIDDEN)
+        if room.get('roomType') in ('COMPANY', 'DIRECT'):
+            return Response({'detail': 'Les membres de ce salon ne se modifient pas.'}, status=status.HTTP_400_BAD_REQUEST)
+        uids = request.data.get('uids') or []
+        if not isinstance(uids, list) or not uids or len(uids) > 50:
+            return Response({'detail': 'Liste de membres invalide.'}, status=status.HTTP_400_BAD_REQUEST)
+        targets = list(User.objects.filter(is_active=True, firebase_uid__in=[str(u) for u in uids]))
+        if not targets:
+            return Response({'detail': 'Aucun compte actif correspondant.'}, status=status.HTTP_400_BAD_REQUEST)
+        target_uids = [u.firebase_uid for u in targets]
+        try:
+            if adding:
+                firestore_client.update_chat_room_extra_members(room_id, add=target_uids)
+            else:
+                firestore_client.update_chat_room_extra_members(room_id, remove=target_uids)
+        except Exception:
+            logger.exception('Membres du salon %s non modifiés', room_id)
+            return Response(status=status.HTTP_502_BAD_GATEWAY)
+        AuditLog.objects.log_action(
+            request.user, 'SALON_MEMBRES_AJOUTES' if adding else 'SALON_MEMBRES_RETIRES', 'ChatRoom', room_id,
+            details={'uids': target_uids, 'salon': room.get('name', '')}, ip_address=request.META.get('REMOTE_ADDR'),
+        )
+        if adding:
+            for user in targets:
+                if user.pk == request.user.pk:
+                    continue
+                try:
+                    notify(user, title='Ajouté à un salon', message=f"Vous avez été ajouté au salon « {room.get('name', '')} ».",
+                           notification_type='MESSAGE', link=f'/admin/messagerie?room={room_id}')
+                except Exception:
+                    logger.exception('Notification d ajout au salon non envoyée')
+        return self.get(request, room_id)
+
+    def post(self, request, room_id):
+        return self._change(request, room_id, adding=True)
+
+    def delete(self, request, room_id):
+        return self._change(request, room_id, adding=False)
+
+
 class ChatRoomsEnsureView(APIView):
     """Garantit que les salons de l'utilisateur existent : salon entreprise
     et salon de SON département (créé s'il manque — départements créés avant
@@ -324,13 +427,19 @@ def _chat_recipients(room: dict, sender):
     """Destinataires d'un message, selon le type de salon (mêmes règles que
     l'accès au salon) — l'expéditeur exclu, comptes actifs seulement."""
     users = User.objects.filter(is_active=True).exclude(pk=sender.pk).exclude(firebase_uid__isnull=True).exclude(firebase_uid='')
+    from django.db.models import Q
     room_type = room.get('roomType')
-    if room_type in ('DIRECT', 'PROJECT'):
-        return users.filter(firebase_uid__in=room.get('memberUids') or [])
-    if room_type == 'DEPARTMENT':
-        return users.filter(department_id=room.get('departmentId')) if room.get('departmentId') else users.none()
     if room_type == 'COMPANY':
         return users
+    if room_type == 'DIRECT':
+        return users.filter(firebase_uid__in=room.get('memberUids') or [])
+    # Projet et département : membres d'office + membres ajoutés à la main.
+    added = Q(firebase_uid__in=room.get('extraMemberUids') or [])
+    if room_type == 'PROJECT':
+        return users.filter(Q(firebase_uid__in=room.get('memberUids') or []) | added)
+    if room_type == 'DEPARTMENT':
+        base = Q(department_id=room.get('departmentId')) if room.get('departmentId') else Q(pk__in=[])
+        return users.filter(base | added)
     return users.none()
 
 

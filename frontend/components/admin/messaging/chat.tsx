@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Users,
   Copy,
   Forward,
   Building2,
@@ -44,6 +45,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { listProjects } from "@/lib/api/projects";
 import { listLeads, listQuotes } from "@/lib/api/marketing";
 import { AttachmentImage, LinkPreviewCard, Linkified, firstUrl } from "@/components/admin/messaging/link-preview";
+import { RoomMembersPanel } from "@/components/admin/messaging/room-members";
 
 /* Messagerie au format des applications de messagerie mobiles :
  * - liste des discussions à gauche (plein écran sur mobile), filtres en
@@ -169,6 +171,7 @@ export function Chat() {
   const [pendingLink, setPendingLink] = useState<ChatMessage["linkedEntity"]>(null);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
+  const [membersOpen, setMembersOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Sur ordinateur, une conversation est ouverte d'office ; sur mobile, on
@@ -474,6 +477,15 @@ export function Chat() {
                 <p className="truncate text-[15px] font-medium text-(--wa-text)">{roomDisplayName(activeRoom)}</p>
                 <p className="truncate text-xs text-(--wa-muted)">{ROOM_TYPE_LABEL[activeRoom.roomType]}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => setMembersOpen(true)}
+                title="Membres du salon"
+                aria-label="Membres du salon"
+                className="flex size-10 items-center justify-center rounded-full text-(--wa-icon) hover:bg-black/5"
+              >
+                <Users className="size-5" />
+              </button>
               <Popover>
                 <PopoverTrigger
                   render={
@@ -668,6 +680,9 @@ export function Chat() {
           </div>
         )}
       </section>
+      {membersOpen && activeRoom && (
+        <RoomMembersPanel roomId={activeRoom.id} roomName={roomDisplayName(activeRoom)} onClose={() => setMembersOpen(false)} />
+      )}
       {forwarding && (
         <ForwardDialog
           rooms={rooms.filter((r) => r.id !== activeRoomId && (r.roomType !== "COMPANY" || canPostCompany))}

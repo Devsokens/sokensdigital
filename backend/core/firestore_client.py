@@ -425,6 +425,9 @@ def user_can_read_chat_room(firebase_uid: str, room: dict) -> bool:
     if not firebase_uid or not room:
         return False
     room_type = room.get('roomType')
+    # Membres ajoutés à la main (Resp. des Opérations / Gérant), hors salons privés.
+    if room_type != 'DIRECT' and firebase_uid in (room.get('extraMemberUids') or []):
+        return True
     if room_type == 'COMPANY':
         return True
     if room_type in ('PROJECT', 'DIRECT'):
@@ -478,3 +481,15 @@ def delete_read_notifications(recipient_uid: str) -> int:
             batch.delete(snap.reference)
         batch.commit()
         deleted += len(docs)
+
+
+
+def update_chat_room_extra_members(room_id: str, add: list[str] | None = None, remove: list[str] | None = None) -> None:
+    """Ajoute / retire des membres ajoutés à la main (champ extraMemberUids,
+    distinct de memberUids que la synchronisation des projets réécrit)."""
+    from firebase_admin import firestore as fb_firestore
+    room_ref = _get_client().collection('chatRooms').document(room_id)
+    if add:
+        room_ref.update({'extraMemberUids': fb_firestore.ArrayUnion(add)})
+    if remove:
+        room_ref.update({'extraMemberUids': fb_firestore.ArrayRemove(remove)})

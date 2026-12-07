@@ -29,7 +29,13 @@ export function subscribeToRooms(
   onChange: (rooms: ChatRoom[]) => void
 ): Unsubscribe {
   const rooms = new Map<string, ChatRoom>();
-  const emit = () => onChange(Array.from(rooms.values()));
+  // Salons où l'utilisateur a été ajouté à la main (tous types confondus).
+  const addedRooms = new Map<string, ChatRoom>();
+  const emit = () => {
+    const merged = new Map(rooms);
+    for (const [id, room] of addedRooms) if (!merged.has(id)) merged.set(id, room);
+    onChange(Array.from(merged.values()));
+  };
 
   const unsubscribers: Unsubscribe[] = [];
 
@@ -102,6 +108,21 @@ export function subscribeToRooms(
       },
       onError("DIRECT")
     )
+  );
+
+  const addedQuery = query(collection(db, "chatRooms"), where("extraMemberUids", "array-contains", uid));
+  unsubscribers.push(
+    onSnapshot(
+      addedQuery,
+      (snapshot) => {
+        addedRooms.clear();
+        for (const docSnap of snapshot.docs) {
+          addedRooms.set(docSnap.id, { id: docSnap.id, ...(docSnap.data() as Omit<ChatRoom, "id">) });
+        }
+        emit();
+      },
+      onError("ADDED"),
+    ),
   );
 
   return () => unsubscribers.forEach((unsub) => unsub());
