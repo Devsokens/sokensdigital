@@ -487,7 +487,7 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
         </form>
 
         {savedQuoteForSend && (
-          <SendDocumentModal
+          <SendDocumentModal templated
             open={sendOpen}
             onOpenChange={(isOpen) => {
               setSendOpen(isOpen);

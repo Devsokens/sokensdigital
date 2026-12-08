@@ -185,7 +185,7 @@ export function SendInvoiceModal({
   onSent?: () => void;
 }) {
   return (
-    <SendDocumentModal
+    <SendDocumentModal templated
       open={open}
       onOpenChange={onOpenChange}
       documentTitle={`Facture ${invoice.invoice_number}${invoice.quote_number ? ` (+ devis ${invoice.quote_number})` : ""}`}

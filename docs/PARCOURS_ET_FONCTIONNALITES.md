@@ -169,3 +169,9 @@ Une nouvelle app `services` s'appuie sur les modules existants sans créer de se
 - Exclus volontairement : l'éditeur de sections de page et le détail d'un département (une actualisation écraserait la saisie ou la sélection).
 - **Nouvelle version** déployée (`/api/version`) : rechargement automatique si l'onglet est caché, sinon bandeau « Actualiser / Plus tard ».
 - Messagerie et notifications : temps réel (Firestore).
+
+## E-mails d'envoi de documents (facture, devis, cahier des charges)
+
+- Le document part toujours en **PDF généré par le système**, joint à l'e-mail (le cahier des charges a son propre PDF : `marketing/specification_pdf.py`).
+- Le texte de l'e-mail est un modèle professionnel fixe, modifiable dans **Paramètres > E-mail** (`invoice_send`, `quote_send`, `specification_send`). Deux variables seulement : le nom du client et le numéro du document. Les montants figurent dans le PDF.
+- La fenêtre d'envoi ne propose plus de message libre pour ces trois documents : on choisit seulement les destinataires.

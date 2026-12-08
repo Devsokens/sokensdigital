@@ -232,7 +232,7 @@ export function QuoteViewerModal({
 
       {/* Modal d'envoi par e-mail */}
       {quote && (
-        <SendDocumentModal
+        <SendDocumentModal templated
           open={sendOpen}
           onOpenChange={setSendOpen}
           documentTitle={`Devis ${quote.quote_number}`}

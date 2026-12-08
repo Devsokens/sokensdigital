@@ -1443,14 +1443,28 @@ class SendDocumentEmailView(APIView):
         from core import mailer
         sent_count = 0
         if request.data.get('document_type') == 'CAHIER_DES_CHARGES':
-            # Texte modifiable dans Paramètres > E-mail (modèle « specification_send »).
-            context = {
-                'client_name': request.data.get('recipient_name') or '',
-                'spec_number': request.data.get('document_number') or '',
-            }
+            # Le cahier des charges part en PDF joint ; texte modifiable dans
+            # Paramètres > E-mail (modèle « specification_send »).
+            if not has_role(request.user, *SPECIFICATION_ROLES):
+                return Response({'detail': "Vous n'avez pas accès aux cahiers des charges."}, status=status.HTTP_403_FORBIDDEN)
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            try:
+                spec = Specification.objects.filter(pk=request.data.get('document_id')).first()
+            except (DjangoValidationError, ValueError):
+                spec = None
+            if spec is None:
+                return Response({'detail': 'Cahier des charges introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+            from marketing.specification_pdf import build_specification_pdf, specification_filename
+            try:
+                attachment = mailer.Attachment(filename=specification_filename(spec), content=build_specification_pdf(spec))
+            except Exception:
+                logger.exception('PDF du cahier des charges %s non généré', spec.pk)
+                return Response({'detail': "Le PDF n'a pas pu être généré : cahier des charges non envoyé. Réessayez."},
+                                status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            context = {'client_name': spec.client_name or '', 'spec_number': spec.spec_number}
             for email in recipient_emails:
                 try:
-                    if mailer.send_template('specification_send', email, context) is not False:
+                    if mailer.send_template('specification_send', email, context, attachments=[attachment]) is not False:
                         sent_count += 1
                 except Exception:
                     logger.exception('Envoi du cahier des charges à %s impossible', email)

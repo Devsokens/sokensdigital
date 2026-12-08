@@ -1985,3 +1985,41 @@ class QuoteSettingsTaxRatesTests(APITestCase):
         self.assertEqual(res.status_code, 201, res.content)
         self.assertEqual(res.json()['css_rate'], '0.020')
         self.assertEqual(res.json()['total_ttc'], '1200.00')
+
+class SpecificationPdfSendTests(TestCase):
+    """Cahier des charges : PDF joint à l'e-mail, modèle specification_send."""
+
+    def setUp(self):
+        from marketing.models import Specification, SpecificationLine
+        self.user = User.objects.create(email='spec-send@sokensdigital.com')
+        _give_role(self.user, ROLE_RESPONSABLE_MARKETING_COM)
+        self.spec = Specification.objects.create(spec_type='FONCTIONNEL', title='Portail RH', client_name='ACME')
+        SpecificationLine.objects.create(specification=self.spec, interface_name='Connexion', objective='Accès sécurisé\nMot de passe oublié')
+        self.client_s = APIClient()
+        self.client_s.force_authenticate(user=self.user)
+
+    def test_html_contains_title_and_lines(self):
+        from marketing.specification_pdf import render_specification_html
+        html = render_specification_html(self.spec)
+        for text in ('Portail RH', self.spec.spec_number, 'Connexion', 'Mot de passe oublié'):
+            self.assertIn(text, html)
+
+    def test_send_attaches_pdf(self):
+        from unittest.mock import patch as _patch
+        with _patch('marketing.specification_pdf.build_specification_pdf', return_value=b'%PDF cdc'), \
+                _patch('core.mailer.send_mail', return_value=True) as fake_send:
+            res = self.client_s.post('/api/v1/marketing/documents/send-email/', {
+                'document_type': 'CAHIER_DES_CHARGES', 'document_id': str(self.spec.id),
+                'recipient_emails': ['client@acme.test'], 'message': '',
+            }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data['sent_count'], 1)
+        kwargs = fake_send.call_args.kwargs
+        self.assertEqual(kwargs['template_key'], 'specification_send')
+        self.assertEqual(kwargs['attachments'][0].filename, f'Cahier-des-charges-{self.spec.spec_number}.pdf')
+
+    def test_unknown_spec_is_404(self):
+        res = self.client_s.post('/api/v1/marketing/documents/send-email/', {
+            'document_type': 'CAHIER_DES_CHARGES', 'document_id': 'pas-un-uuid', 'recipient_emails': ['a@b.test'],
+        }, format='json')
+        self.assertEqual(res.status_code, 404)

@@ -290,7 +290,7 @@ export function SpecificationEditor({
         </form>
 
         {savedSpecForSend && (
-          <SendDocumentModal
+          <SendDocumentModal templated
             open={sendOpen}
             onOpenChange={(isOpen) => {
               setSendOpen(isOpen);

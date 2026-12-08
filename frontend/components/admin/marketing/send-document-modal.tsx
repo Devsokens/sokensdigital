@@ -16,6 +16,9 @@ export interface SendDocumentModalProps {
   suggestedEmails: string[];
   recipientName?: string;
   onSend: (emails: string[], message: string) => Promise<void>;
+  /** Texte de l'e-mail fixé par un modèle (Paramètres > E-mail) : pas de
+   * message libre, le PDF généré est joint automatiquement. */
+  templated?: boolean;
 }
 
 export function SendDocumentModal({
@@ -26,6 +29,7 @@ export function SendDocumentModal({
   suggestedEmails,
   recipientName,
   onSend,
+  templated = false,
 }: SendDocumentModalProps) {
   const [selectedEmails, setSelectedEmails] = useState<string[]>(
     suggestedEmails.length > 0 ? suggestedEmails : []
@@ -67,7 +71,7 @@ export function SendDocumentModal({
     setError(null);
     setSending(true);
     try {
-      await onSend(selectedEmails, message);
+      await onSend(selectedEmails, templated ? "" : message);
       onOpenChange(false);
     } catch (err) {
       // Le message du serveur (devis déjà accepté, sans ligne…) plutôt que « API … failed with 400 ».
@@ -180,6 +184,12 @@ export function SendDocumentModal({
               )}
             </div>
 
+            {templated ? (
+              <p className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-700">
+                Le document est joint en PDF. Le texte de l&apos;e-mail est le modèle défini dans
+                Paramètres &gt; E-mail.
+              </p>
+            ) : (
             <div>
               <span className={labelClass}>Message d&apos;accompagnement</span>
               <textarea
@@ -189,6 +199,7 @@ export function SendDocumentModal({
                 className={cn(inputClass, "text-xs font-sans")}
               />
             </div>
+            )}
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 pt-4">
