@@ -1004,19 +1004,18 @@ class QuoteViewSet(viewsets.ModelViewSet):
 
         # Même total que sur le document, sans décimales (« 1 180 000 FCFA »).
         from marketing.quote_pdf import quote_total_label
-        amount_line = f"{quote_total_label(quote)}.\n"
+        # Texte modifiable dans Paramètres > E-mail (modèle « quote_send »).
+        context = {
+            'client_name': quote.client_name or '',
+            'quote_number': quote.quote_number,
+            'message': custom_message,
+            'amount_line': quote_total_label(quote),
+        }
 
         failed = []
         for dest in recipient_emails:
-            body = (
-                f"Bonjour {quote.client_name or ''},\n\n"
-                f"{custom_message}\n\n"
-                f"{amount_line}"
-                "Le devis est joint à ce message au format PDF.\n\n"
-                "Cordialement,\nL'équipe Soken's Digital"
-            )
             try:
-                sent = mailer.send_mail(dest, f"Devis {quote.quote_number} — Soken's Digital", body, attachments=[attachment])
+                sent = mailer.send_template('quote_send', dest, context, attachments=[attachment])
                 if sent is False:
                     failed.append(dest)
             except Exception:
@@ -1450,6 +1449,21 @@ class SendDocumentEmailView(APIView):
 
         from core import mailer
         sent_count = 0
+        if request.data.get('document_type') == 'CAHIER_DES_CHARGES':
+            # Texte modifiable dans Paramètres > E-mail (modèle « specification_send »).
+            context = {
+                'recipient_name': request.data.get('recipient_name') or '',
+                'spec_number': request.data.get('document_number') or '',
+                'message': message,
+            }
+            for email in recipient_emails:
+                try:
+                    if mailer.send_template('specification_send', email, context) is not False:
+                        sent_count += 1
+                except Exception:
+                    logger.exception('Envoi du cahier des charges à %s impossible', email)
+            return Response({'status': 'sent', 'sent_count': sent_count, 'recipients': recipient_emails})
+
         for email in recipient_emails:
             body = (
                 f"Bonjour,\n\n"

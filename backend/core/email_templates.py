@@ -194,6 +194,60 @@ TEMPLATES = {
             '<p>Consultez votre agenda pour plus de détails.</p>'
         ),
     },
+    'invoice_send': {
+        'label': 'Envoi de facture',
+        'description': 'Envoyé au client avec la facture en PDF (bouton « Envoyer » de la facture).',
+        'variables': {
+            'client_name': 'Nom du client',
+            'invoice_number': 'Numéro de la facture',
+            'message': "Message saisi à l'envoi (ou message par défaut)",
+            'amount_total': 'Montant total TTC (ex. « 1 180 000 FCFA »)',
+            'amount_paid_line': 'Ligne « Déjà payé… reste à payer… » (vide si rien n’est payé)',
+            'attachments_note': 'Pièces jointes (« La facture est jointe » ou « La facture et le devis correspondant sont joints »)',
+        },
+        'subject': "Facture {{invoice_number}} — Soken's Digital",
+        'body_html': (
+            '<p>Bonjour {{client_name}},</p>'
+            '<p>{{message}}</p>'
+            '<p>Montant total : <strong>{{amount_total}}</strong>.</p>'
+            '<p>{{amount_paid_line}}</p>'
+            '<p>{{attachments_note}} à ce message au format PDF.</p>'
+            "<p>Cordialement,<br>L'équipe Soken's Digital</p>"
+        ),
+    },
+    'quote_send': {
+        'label': 'Envoi de devis',
+        'description': 'Envoyé au client avec le devis en PDF (bouton « Envoyer » du devis).',
+        'variables': {
+            'client_name': 'Nom du client',
+            'quote_number': 'Numéro du devis',
+            'message': "Message saisi à l'envoi (ou message par défaut)",
+            'amount_line': 'Total du devis, tel qu’affiché sur le document',
+        },
+        'subject': "Devis {{quote_number}} — Soken's Digital",
+        'body_html': (
+            '<p>Bonjour {{client_name}},</p>'
+            '<p>{{message}}</p>'
+            '<p>{{amount_line}}.</p>'
+            '<p>Le devis est joint à ce message au format PDF.</p>'
+            "<p>Cordialement,<br>L'équipe Soken's Digital</p>"
+        ),
+    },
+    'specification_send': {
+        'label': 'Envoi de cahier des charges',
+        'description': 'Envoyé au destinataire d’un cahier des charges (« Enregistrer & Envoyer »).',
+        'variables': {
+            'recipient_name': 'Nom du client ou du projet',
+            'spec_number': 'Numéro du cahier des charges',
+            'message': "Message saisi à l'envoi (ou message par défaut)",
+        },
+        'subject': "Cahier des charges {{spec_number}} — Soken's Digital",
+        'body_html': (
+            '<p>Bonjour {{recipient_name}},</p>'
+            '<p>{{message}}</p>'
+            "<p>Cordialement,<br>L'équipe Soken's Digital</p>"
+        ),
+    },
 }
 
 _VARIABLE = re.compile(r'\{\{\s*(\w+)\s*\}\}')

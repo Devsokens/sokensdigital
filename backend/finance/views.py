@@ -824,24 +824,24 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        # Texte modifiable dans Paramètres > E-mail (modèle « invoice_send »).
         paid = invoice.amount_paid
-        amounts = f'Montant total : {_amount(invoice.amount_ttc)} FCFA.\n'
-        if paid:
-            amounts += (
+        context = {
+            'client_name': invoice.client_name or '',
+            'invoice_number': invoice.invoice_number,
+            'message': request.data.get('message') or f'Veuillez trouver ci-joint notre facture {invoice.invoice_number}.',
+            'amount_total': f'{_amount(invoice.amount_ttc)} FCFA',
+            'amount_paid_line': (
                 f'Déjà payé : {_amount(paid)} FCFA — reste à payer : '
-                f'{_amount(max(invoice.amount_ttc - paid, Decimal("0")))} FCFA.\n'
-            )
-        joined = 'La facture et le devis correspondant sont joints' if invoice.quote_id else 'La facture est jointe'
-        custom_message = request.data.get('message') or f'Veuillez trouver ci-joint notre facture {invoice.invoice_number}.'
-        body = (
-            f"Bonjour {invoice.client_name or ''},\n\n{custom_message}\n\n{amounts}"
-            f"{joined} à ce message au format PDF.\n\nCordialement,\nL'équipe Soken's Digital"
-        )
+                f'{_amount(max(invoice.amount_ttc - paid, Decimal("0")))} FCFA.'
+            ) if paid else '',
+            'attachments_note': 'La facture et le devis correspondant sont joints' if invoice.quote_id else 'La facture est jointe',
+        }
 
         failed = []
         for dest in recipient_emails:
             try:
-                if mailer.send_mail(dest, f"Facture {invoice.invoice_number} — Soken's Digital", body, attachments=attachments) is False:
+                if mailer.send_template('invoice_send', dest, context, attachments=attachments) is False:
                     failed.append(dest)
             except Exception:
                 logger.exception('Envoi de la facture %s à %s impossible', invoice.pk, dest)
