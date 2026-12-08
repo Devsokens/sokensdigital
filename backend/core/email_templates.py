@@ -196,56 +196,55 @@ TEMPLATES = {
     },
     'invoice_send': {
         'label': 'Envoi de facture',
-        'description': 'Envoyé au client avec la facture en PDF (bouton « Envoyer » de la facture).',
+        'description': 'Accompagne la facture PDF envoyée au client.',
         'variables': {
             'client_name': 'Nom du client',
             'invoice_number': 'Numéro de la facture',
-            'message': "Message saisi à l'envoi (ou message par défaut)",
-            'amount_total': 'Montant total TTC (ex. « 1 180 000 FCFA »)',
-            'amount_paid_line': 'Ligne « Déjà payé… reste à payer… » (vide si rien n’est payé)',
-            'attachments_note': 'Pièces jointes (« La facture est jointe » ou « La facture et le devis correspondant sont joints »)',
         },
         'subject': "Facture {{invoice_number}} — Soken's Digital",
         'body_html': (
-            '<p>Bonjour {{client_name}},</p>'
-            '<p>{{message}}</p>'
-            '<p>Montant total : <strong>{{amount_total}}</strong>.</p>'
-            '<p>{{amount_paid_line}}</p>'
-            '<p>{{attachments_note}} à ce message au format PDF.</p>'
-            "<p>Cordialement,<br>L'équipe Soken's Digital</p>"
+            '<p>Madame, Monsieur {{client_name}},</p>'
+            '<p>Nous vous prions de trouver ci-joint, au format PDF, notre facture '
+            'n° <strong>{{invoice_number}}</strong>.</p>'
+            '<p>Nous restons à votre disposition pour toute question relative à ce document.</p>'
+            "<p>Nous vous remercions de votre confiance et vous prions d'agréer, Madame, Monsieur, "
+            "l'expression de nos salutations distinguées.</p>"
+            "<p>L'équipe Soken's Digital</p>"
         ),
     },
     'quote_send': {
         'label': 'Envoi de devis',
-        'description': 'Envoyé au client avec le devis en PDF (bouton « Envoyer » du devis).',
+        'description': 'Accompagne le devis PDF envoyé au client.',
         'variables': {
             'client_name': 'Nom du client',
             'quote_number': 'Numéro du devis',
-            'message': "Message saisi à l'envoi (ou message par défaut)",
-            'amount_line': 'Total du devis, tel qu’affiché sur le document',
         },
         'subject': "Devis {{quote_number}} — Soken's Digital",
         'body_html': (
-            '<p>Bonjour {{client_name}},</p>'
-            '<p>{{message}}</p>'
-            '<p>{{amount_line}}.</p>'
-            '<p>Le devis est joint à ce message au format PDF.</p>'
-            "<p>Cordialement,<br>L'équipe Soken's Digital</p>"
+            '<p>Madame, Monsieur {{client_name}},</p>'
+            '<p>Suite à nos échanges, nous avons le plaisir de vous adresser ci-joint, au format PDF, '
+            'notre devis n° <strong>{{quote_number}}</strong>.</p>'
+            '<p>Nous restons à votre disposition pour tout complément d’information.</p>'
+            "<p>Dans l'attente de votre retour, nous vous prions d'agréer, Madame, Monsieur, "
+            "l'expression de nos salutations distinguées.</p>"
+            "<p>L'équipe Soken's Digital</p>"
         ),
     },
     'specification_send': {
         'label': 'Envoi de cahier des charges',
-        'description': 'Envoyé au destinataire d’un cahier des charges (« Enregistrer & Envoyer »).',
+        'description': 'Accompagne le cahier des charges envoyé au client.',
         'variables': {
-            'recipient_name': 'Nom du client ou du projet',
+            'client_name': 'Nom du client ou du projet',
             'spec_number': 'Numéro du cahier des charges',
-            'message': "Message saisi à l'envoi (ou message par défaut)",
         },
         'subject': "Cahier des charges {{spec_number}} — Soken's Digital",
         'body_html': (
-            '<p>Bonjour {{recipient_name}},</p>'
-            '<p>{{message}}</p>'
-            "<p>Cordialement,<br>L'équipe Soken's Digital</p>"
+            '<p>Madame, Monsieur {{client_name}},</p>'
+            '<p>Nous vous prions de trouver ci-joint notre cahier des charges '
+            'n° <strong>{{spec_number}}</strong>.</p>'
+            '<p>Nous restons à votre disposition pour en échanger.</p>'
+            "<p>Nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>"
+            "<p>L'équipe Soken's Digital</p>"
         ),
     },
 }

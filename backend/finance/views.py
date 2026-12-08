@@ -799,7 +799,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='send', permission_classes=[IsFinanceRole])
     def send(self, request, pk=None):
         from core import mailer
-        from finance.pdf import _amount, generate_invoice_pdf, get_invoice_filename
+        from finance.pdf import generate_invoice_pdf, get_invoice_filename
 
         invoice = self.get_object()
         recipient_emails = request.data.get('recipient_emails') or []
@@ -825,18 +825,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             )
 
         # Texte modifiable dans Paramètres > E-mail (modèle « invoice_send »).
-        paid = invoice.amount_paid
-        context = {
-            'client_name': invoice.client_name or '',
-            'invoice_number': invoice.invoice_number,
-            'message': request.data.get('message') or f'Veuillez trouver ci-joint notre facture {invoice.invoice_number}.',
-            'amount_total': f'{_amount(invoice.amount_ttc)} FCFA',
-            'amount_paid_line': (
-                f'Déjà payé : {_amount(paid)} FCFA — reste à payer : '
-                f'{_amount(max(invoice.amount_ttc - paid, Decimal("0")))} FCFA.'
-            ) if paid else '',
-            'attachments_note': 'La facture et le devis correspondant sont joints' if invoice.quote_id else 'La facture est jointe',
-        }
+        context = {'client_name': invoice.client_name or '', 'invoice_number': invoice.invoice_number}
 
         failed = []
         for dest in recipient_emails:

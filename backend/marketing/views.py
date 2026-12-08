@@ -1002,15 +1002,8 @@ class QuoteViewSet(viewsets.ModelViewSet):
             )
         attachment = mailer.Attachment(filename=f'Devis-{quote.quote_number}.pdf', content=pdf_bytes)
 
-        # Même total que sur le document, sans décimales (« 1 180 000 FCFA »).
-        from marketing.quote_pdf import quote_total_label
         # Texte modifiable dans Paramètres > E-mail (modèle « quote_send »).
-        context = {
-            'client_name': quote.client_name or '',
-            'quote_number': quote.quote_number,
-            'message': custom_message,
-            'amount_line': quote_total_label(quote),
-        }
+        context = {'client_name': quote.client_name or '', 'quote_number': quote.quote_number}
 
         failed = []
         for dest in recipient_emails:
@@ -1452,9 +1445,8 @@ class SendDocumentEmailView(APIView):
         if request.data.get('document_type') == 'CAHIER_DES_CHARGES':
             # Texte modifiable dans Paramètres > E-mail (modèle « specification_send »).
             context = {
-                'recipient_name': request.data.get('recipient_name') or '',
+                'client_name': request.data.get('recipient_name') or '',
                 'spec_number': request.data.get('document_number') or '',
-                'message': message,
             }
             for email in recipient_emails:
                 try:

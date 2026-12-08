@@ -1851,14 +1851,12 @@ class QuotePdfSendTests(APITestCase):
         self.assertEqual(res.status_code, 400)
         self.assertIn('accepté', res.data['detail'])
 
-    def test_email_shows_document_total_without_decimals(self):
+    def test_email_is_the_editable_template_naming_the_quote(self):
         from unittest.mock import patch as _patch
         with _patch('core.mailer.send_mail', return_value=True) as fake_send:
             self.client_c.post(f'/api/v1/marketing/quotes/{self.quote.id}/send/', {}, format='json')
-        body = fake_send.call_args[0][2]
-        self.assertIn('595\u202f000 FCFA', body)  # 500 000 HT + TPS 18 % + CSS 1 %
-        self.assertNotIn(',00', body)
-        self.assertNotIn('.00', body)
+        self.assertIn(self.quote.quote_number, fake_send.call_args[0][2])
+        self.assertEqual(fake_send.call_args.kwargs['template_key'], 'quote_send')
 
     def test_failed_email_is_reported(self):
         """Un mail qui ne part pas doit être signalé à l'admin (email_warning),

@@ -827,7 +827,7 @@ class InvoiceViewSetTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         args, kwargs = fake_send.call_args
         self.assertEqual(args[0], 'contact@smag.test')
-        self.assertIn('101\u202f000 FCFA', args[2])  # HT 100 000 + CSS 1 %
+        self.assertIn(invoice.invoice_number, args[2])  # montants : dans le PDF joint
         names = [a.filename for a in kwargs['attachments']]
         self.assertEqual(names, [f'{invoice.invoice_number}.pdf', f'Devis-{quote.quote_number}.pdf'])
 
