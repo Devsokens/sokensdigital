@@ -20,10 +20,20 @@ import { RefreshCw } from "lucide-react";
  *    page se recharge d'elle-même si l'onglet est caché, sinon un petit
  *    bandeau propose « Actualiser » — jamais de rechargement en pleine saisie.
  *
+ * Temps réel pour la comptabilité, les devis, les factures et les contrats
+ * (modules REALTIME_SCOPES) : la version est vérifiée toutes les 4 s et
+ * l'écran se recharge dès qu'un de ces modules change, sans attendre
+ * l'inactivité — seulement pas pendant une saisie ou avec une fenêtre ouverte.
+ *
  * La messagerie et les notifications sont déjà en temps réel (Firestore). */
 
 const REFRESH_EVENT = "app:refresh";
-const DATA_INTERVAL_MS = 30_000;
+const DATA_INTERVAL_MS = 4_000;
+// Autres modules : vérifiés toutes les 30 s, actualisés une fois l'utilisateur inactif.
+const SLOW_INTERVAL_MS = 30_000;
+// Modules Django suivis en temps réel : comptabilité et factures (finance),
+// trésorerie, devis et contrats (marketing), abonnements (services), achats.
+const REALTIME_SCOPES = ["finance", "treasury", "marketing", "services", "procurement"];
 const SAFETY_REFRESH_MS = 10 * 60_000;
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const VERSION_INTERVAL_MS = 5 * 60_000;
@@ -31,6 +41,12 @@ const IDLE_AFTER_MS = 20_000;
 const CURRENT_BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 
 let lastInteraction = Date.now();
+
+function userIsEditing(): boolean {
+  const el = document.activeElement as HTMLElement | null;
+  if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return true;
+  return Boolean(document.querySelector('[role="dialog"], [data-popup-open], [data-open]'));
+}
 
 function userIsBusy(): boolean {
   if (Date.now() - lastInteraction < IDLE_AFTER_MS) return true;
@@ -120,9 +136,19 @@ export function AutoRefresh() {
       }
     }
 
+    let lastSlowCheck = 0;
     const dataTimer = window.setInterval(async () => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
       await checkDataVersion();
+      const realtime =
+        refreshPending && pendingScopes !== "all" && [...pendingScopes].some((s) => REALTIME_SCOPES.includes(s));
+      if (realtime) {
+        // Comptabilité, devis, factures, contrats : tout de suite.
+        if (!userIsEditing()) emit([...(pendingScopes as Set<string>)]);
+        return;
+      }
+      if (Date.now() - lastSlowCheck < SLOW_INTERVAL_MS) return;
+      lastSlowCheck = Date.now();
       if (userIsBusy()) return;
       if (refreshPending) emit(pendingScopes === "all" ? "all" : [...pendingScopes]);
       else if (Date.now() - lastEmit > SAFETY_REFRESH_MS) emit("all");
