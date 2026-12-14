@@ -175,3 +175,18 @@ Une nouvelle app `services` s'appuie sur les modules existants sans créer de se
 - Le document part toujours en **PDF généré par le système**, joint à l'e-mail (le cahier des charges a son propre PDF : `marketing/specification_pdf.py`).
 - Le texte de l'e-mail est un modèle professionnel fixe, modifiable dans **Paramètres > E-mail** (`invoice_send`, `quote_send`, `specification_send`). Deux variables seulement : le nom du client et le numéro du document. Les montants figurent dans le PDF.
 - La fenêtre d'envoi ne propose plus de message libre pour ces trois documents : on choisit seulement les destinataires.
+
+## TPS retenue à la source (devis, factures, contrats)
+
+- Pour un client soumis à la TPS, le document présente : Prestation (MHT), CSS 1 %, MTTC (HT + CSS), TPS (taux des paramètres, ex. 9,5 %) calculée sur le MTTC, retenue, déclarée et reversée aux impôts par le client, puis **Net à payer = MTTC − TPS**.
+  Exemple : 200 000 MHT, CSS 2 000, MTTC 202 000, TPS 9,5 % 19 190, net à payer 182 810 FCFA.
+- Client non soumis (case décochée, ou fiche client « non assujetti ») : pas de retenue, net à payer = MTTC.
+- Versements, reste à payer, relances et ouverture des périodes d'abonnement se basent sur le net à payer.
+- Comptabilité : à la validation de la facture, le client (411) est débité du MTTC, puis la TPS retenue passe au débit du compte 4449 « État, TPS retenue à la source par les clients », au crédit du 411.
+- Contrat : 7.1, le client verse le net à payer (détail du montant) ; 7.2, clause de retenue, déclaration et reversement de la TPS, avec l'attestation attendue par le prestataire.
+- Les factures validées et les devis envoyés avant ce changement gardent l'ancien calcul (TPS ajoutée au TTC).
+- Le taux de TPS se règle dans Paramètres > taxes (il n'a pas été modifié automatiquement).
+
+## Actualisation en temps réel
+
+Comptabilité, factures, devis, contrats, trésorerie, abonnements et achats : les écrans se mettent à jour quelques secondes après une modification (vérification toutes les 4 s), sauf pendant une saisie ou avec une fenêtre ouverte. Les autres modules gardent le rythme de 30 s.
