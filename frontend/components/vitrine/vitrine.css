@@ -306,3 +306,5 @@
 @keyframes sd-rv{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
 
 @media (prefers-reduced-motion:reduce){.sd,.sd *,.sd-call::before,.sd-call::after{animation:none !important}}
+
+.sd-logo-marquee::-webkit-scrollbar { display: none; }

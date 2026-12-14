@@ -206,8 +206,16 @@ export function Chat() {
   }, [user, departmentId]);
 
   const roomFromLink = useSearchParams().get("room");
+  // Salon par défaut calculé sur un ordre stable (par id) : l'ordre reçu de
+  // Firestore varie à chaque mise à jour, ce qui faisait basculer la
+  // discussion affichée (et relançait l'accusé de lecture) en boucle.
+  const defaultRoomId = useMemo(() => {
+    if (!desktop || rooms.length === 0) return null;
+    const sorted = [...rooms].sort((a, b) => a.id.localeCompare(b.id));
+    return sorted.find((r) => r.roomType !== "DIRECT")?.id ?? sorted[0].id;
+  }, [desktop, rooms]);
   const activeRoomId =
-    chosenRoomId !== undefined ? chosenRoomId : (roomFromLink && rooms.some((r) => r.id === roomFromLink) ? roomFromLink : null) ?? (desktop && rooms.length > 0 ? rooms.find((r) => r.roomType !== "DIRECT")?.id ?? rooms[0].id : null);
+    chosenRoomId !== undefined ? chosenRoomId : (roomFromLink && rooms.some((r) => r.id === roomFromLink) ? roomFromLink : null) ?? defaultRoomId;
 
   useEffect(() => {
     if (!activeRoomId) return;
@@ -230,9 +238,11 @@ export function Chat() {
   const threadRootId = thread && thread.roomId === activeRoomId ? thread.id : null;
   const setThreadRootId = (id: string | null) => setThread(id ? { roomId: activeRoomId, id } : null);
 
+  // Défilement seulement à l'arrivée d'un nouveau message (pas à chaque
+  // mise à jour d'accusé de lecture).
   useEffect(() => {
     if (!threadRootId) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, threadRootId]);
+  }, [lastMessageId, threadRootId]);
 
   function roomDisplayName(room: ChatRoom) {
     if (room.roomType === "DIRECT" && user) {
