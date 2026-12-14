@@ -224,6 +224,8 @@ class QuoteSerializer(serializers.ModelSerializer):
 
     created_by = UserBriefSerializer(read_only=True)
     lines = QuoteLineSerializer(many=True, required=False)
+    tps_amount = serializers.SerializerMethodField()
+    net_to_pay = serializers.SerializerMethodField()
 
     class Meta:
         model = Quote
@@ -231,16 +233,27 @@ class QuoteSerializer(serializers.ModelSerializer):
             'id', 'quote_number', 'lead', 'created_by', 'client_name', 'intro_message',
             'subject', 'description', 'project_duration', 'payment_terms', 'issue_date',
             'expiry_date', 'status', 'discount_amount', 'total_ht', 'vat_rate', 'css_rate', 'extra_taxes', 'total_ttc',
+            'tps_retenue', 'tps_subject', 'tps_amount', 'net_to_pay',
             'tracking_token', 'sent_at', 'opened_at', 'signed_at', 'signature_url', 'parent_quote', 'version',
             'document_color', 'lines', 'created_at', 'updated_at',
         ]
         read_only_fields = [
-            'quote_number', 'status', 'total_ht', 'vat_rate', 'css_rate', 'extra_taxes', 'total_ttc', 'tracking_token',
+            'quote_number', 'status', 'total_ht', 'vat_rate', 'css_rate', 'extra_taxes', 'total_ttc', 'tps_retenue', 'tracking_token',
             'sent_at', 'opened_at', 'signed_at', 'signature_url', 'parent_quote', 'version', 'updated_at',
         ]
 
+    def get_tps_amount(self, obj):
+        return str(obj.tps_breakdown(obj.total_ht)['tps'])
+
+    def get_net_to_pay(self, obj):
+        return str(obj.tps_breakdown(obj.total_ht)['net'])
+
     def create(self, validated_data):
         lines_data = validated_data.pop('lines', [])
+        # Retenue de TPS : selon la fiche du client du prospect, sauf choix explicite.
+        lead = validated_data.get('lead')
+        if 'tps_subject' not in self.initial_data and lead is not None and getattr(lead, 'client_id', None):
+            validated_data['tps_subject'] = lead.client.vat_subject
         if not validated_data.get('payment_terms'):
             validated_data['payment_terms'] = QuoteSettings.load().default_payment_terms
         # Taxes de la liste des paramètres, figées sur le devis.
@@ -439,15 +452,24 @@ class QuoteTrackSerializer(serializers.ModelSerializer):
 
     lines = QuoteLineSerializer(many=True, read_only=True)
     company_stamp_url = serializers.SerializerMethodField()
+    tps_amount = serializers.SerializerMethodField()
+    net_to_pay = serializers.SerializerMethodField()
 
     class Meta:
         model = Quote
         fields = [
             'quote_number', 'client_name', 'intro_message', 'subject', 'description',
             'project_duration', 'payment_terms', 'issue_date', 'expiry_date', 'status',
-            'discount_amount', 'total_ht', 'total_ttc', 'lines', 'signed_at', 'signature_url',
+            'discount_amount', 'total_ht', 'total_ttc', 'vat_rate', 'tps_retenue', 'tps_subject',
+            'tps_amount', 'net_to_pay', 'lines', 'signed_at', 'signature_url',
             'company_stamp_url',
         ]
+
+    def get_tps_amount(self, obj):
+        return str(obj.tps_breakdown(obj.total_ht)['tps'])
+
+    def get_net_to_pay(self, obj):
+        return str(obj.tps_breakdown(obj.total_ht)['net'])
 
     def get_company_stamp_url(self, obj) -> str:
         return QuoteSettings.load().company_stamp_url
@@ -560,7 +582,7 @@ class ServiceContractSerializer(serializers.ModelSerializer):
         'expenses_covered', 'expenses_threshold', 'confidentiality_years', 'liability_cap',
         'insurance', 'annex_specifications', 'annex_pricing', 'signing_date', 'client_signatory',
         'provider_signatory', 'document_color', 'show_header', 'contract_type', 'partnership_purpose',
-        'provider_commitments', 'partner_commitments', 'financial_terms', 'exclusivity',
+        'provider_commitments', 'partner_commitments', 'financial_terms', 'exclusivity', 'tps_subject',
     )
 
     class Meta:
@@ -575,7 +597,7 @@ class ServiceContractSerializer(serializers.ModelSerializer):
             'expenses_covered', 'expenses_threshold', 'confidentiality_years', 'liability_cap',
             'insurance', 'annex_specifications', 'annex_pricing', 'signing_date', 'client_signatory',
             'provider_signatory', 'document_color', 'show_header', 'contract_type', 'partnership_purpose',
-            'provider_commitments', 'partner_commitments', 'financial_terms', 'exclusivity',
+            'provider_commitments', 'partner_commitments', 'financial_terms', 'exclusivity', 'tps_subject',
         ]
         read_only_fields = ['contract_number', 'sent_at', 'created_at', 'updated_at']
 

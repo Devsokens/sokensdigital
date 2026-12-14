@@ -766,7 +766,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         invoice = self.get_object()
         if invoice.status == Invoice.Status.BROUILLON:
             return Response({'detail': VALIDATE_BEFORE_PAYMENT}, status=status.HTTP_400_BAD_REQUEST)
-        due = invoice.amount_ttc - invoice.amount_paid
+        due = invoice.net_to_pay - invoice.amount_paid
         if due <= 0:
             return Response({'detail': 'Cette facture est déjà entièrement payée.'}, status=status.HTTP_400_BAD_REQUEST)
         method = request.data.get('payment_method') or Payment.PaymentMethod.AUTRE
@@ -954,7 +954,16 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         )
         TransactionLine.objects.create(entry=entry, account=client_account, label=invoice.client_name, debit=invoice.amount_ttc, credit=Decimal('0'))
         TransactionLine.objects.create(entry=entry, account=sales_account, label=invoice.invoice_number, debit=Decimal('0'), credit=invoice.amount_ht)
-        if vat_amount:
+        if vat_amount and invoice.tps_retenue:
+            # TPS retenue à la source par le client (sur le MTTC), qu'il
+            # déclare et reverse lui-même : constatée dès la validation, elle
+            # solde d'autant la créance client, qui ne vaut plus que le net à payer.
+            withheld_account, _ = Account.objects.get_or_create(
+                code='4449', defaults={'name': 'État, TPS retenue à la source par les clients', 'account_class': Account.AccountClass.ACTIF},
+            )
+            TransactionLine.objects.create(entry=entry, account=withheld_account, label=f'TPS retenue {invoice.invoice_number}', debit=vat_amount, credit=Decimal('0'))
+            TransactionLine.objects.create(entry=entry, account=client_account, label=f'TPS retenue {invoice.invoice_number}', debit=Decimal('0'), credit=vat_amount)
+        elif vat_amount:
             TransactionLine.objects.create(entry=entry, account=vat_account, label=invoice.invoice_number, debit=Decimal('0'), credit=vat_amount)
         if css_amount:
             # Contribution Spéciale de Solidarité collectée, reversée à l'État.
@@ -1124,7 +1133,7 @@ class PaymentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.Retr
             status=Payment.Status.RECU
         ).aggregate(total=models.Sum('amount'))['total'] or Decimal('0')
 
-        if total_paid >= payment.invoice.amount_ttc:
+        if total_paid >= payment.invoice.net_to_pay:
             from core.notifications import notify
             notify(
                 user=request.user,

@@ -51,8 +51,8 @@ class ExtraTaxesTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
         self.assertEqual([t['name'] for t in body['extra_taxes']], ['Taxe A'])
-        # HT 100 000 + TPS 18 000 + CSS 1 000 + Taxe A 2 000
-        self.assertEqual(Decimal(body['amount_ttc']), Decimal('121000.00'))
+        # MTTC = HT 100 000 + CSS 1 000 + Taxe A 2 000 (TPS retenue à part)
+        self.assertEqual(Decimal(body['amount_ttc']), Decimal('103000.00'))
         self.assertIn('Taxe A 2 %', render_invoice_html(Invoice.objects.get(pk=body['id'])))
 
     def test_journal_entry_stays_balanced(self):

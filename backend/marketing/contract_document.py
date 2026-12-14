@@ -117,6 +117,25 @@ def _text_blocks(text: str) -> list[dict]:
     return blocks
 
 
+def price_breakdown(c: dict, settings: dict) -> dict:
+    """Détail du montant à payer, comme sur le devis et la facture :
+    Prestation (MHT), taxes ajoutées (CSS…), MTTC, TPS retenue à la source
+    par le client (calculée sur le MTTC) et net à payer. Montant saisi HT :
+    c'est le MHT ; saisi TTC : c'est le MTTC."""
+    amount = Decimal(str(c.get('amount') or 0))
+    taxes = settings.get('taxes') or []
+    added = [(t['name'], Decimal(str(t['percent']).replace(',', '.'))) for t in taxes if str(t['name']).upper() != 'TPS']
+    tps_pct = next((Decimal(str(t['percent']).replace(',', '.')) for t in taxes if str(t['name']).upper() == 'TPS'), Decimal('0'))
+    if c.get('tps_subject') is False:
+        tps_pct = Decimal('0')
+    rate = sum((pct for _, pct in added), Decimal('0')) / 100
+    mht = amount if c.get('amount_basis') != 'TTC' else amount / (1 + rate)
+    lines = [{'name': name, 'percent': pct, 'amount': mht * pct / 100} for name, pct in added]
+    mttc = mht + sum((line['amount'] for line in lines), Decimal('0'))
+    tps = mttc * tps_pct / 100
+    return {'mht': mht, 'lines': lines, 'mttc': mttc, 'tps_percent': tps_pct, 'tps': tps, 'net': mttc - tps}
+
+
 def contract_blocks(c: dict, settings: dict) -> list[dict]:
     """Blocs du contrat. `c` : champs du contrat (comme le sérialiseur) ;
     `settings` : identité du Prestataire, signataire, ville, adresse et
@@ -192,11 +211,12 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
         {'t': 'li', 'text': 'Procéder à la réception des livrables et payer le prix dans les conditions de l’article 7.'},
     ]
 
+    detail = price_breakdown(c, settings)
+    net = detail['net']
     if amount > 0:
-        price = f'{fcfa(amount)} ({amount_in_words(amount)}) francs CFA (FCFA)'
+        price = f'{fcfa(net)} ({amount_in_words(net)}) francs CFA (FCFA)'
     else:
         price = '[montant en chiffres et en lettres] francs CFA (FCFA)'
-    basis = 'hors taxes' if ht else 'toutes taxes comprises'
     if schedule:
         steps = ' ; '.join(
             f"{_number(t.get('percentage'))} % {(t.get('label') or '').strip()[:1].lower()}{(t.get('label') or '').strip()[1:]}"
@@ -220,17 +240,33 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
     tax_items = [f"la {t['name']} de {_number(t['percent'])} %" for t in (settings.get('taxes') or [])]
     invoice_taxes = ', '.join(tax_items) + ', ' if tax_items else ''
     # Taxes de la liste des paramètres des documents (TPS, CSS, autres).
-    tax_names = ', '.join(f"{t['name']} {_number(t['percent'])} %" for t in (settings.get('taxes') or []))
-    if not tax_names:
-        taxes = 'Les montants s’entendent hors taxes ; aucune taxe ne s’y ajoute à la date du présent contrat.'
-    elif ht:
-        taxes = f'Les montants s’entendent hors taxes, les taxes en vigueur ({tax_names}, calculées sur le montant hors taxes) s’ajoutant au prix.'
+    added_names = ', '.join(f"{line['name']} {_number(line['percent'])} %" for line in detail['lines'])
+    if not added_names:
+        taxes = 'Aucune taxe ne s’ajoute au montant hors taxes à la date du présent contrat.'
     else:
-        taxes = f'Les montants s’entendent toutes taxes comprises ({tax_names} incluses).'
+        taxes = f'Les taxes en vigueur ({added_names}, calculées sur le montant hors taxes) s’ajoutent au montant hors taxes pour former le montant toutes taxes comprises (MTTC).'
+    tps_pct = _number(detail['tps_percent'])
     b += [
         {'t': 'article', 'text': 'Article 7 – Prix et modalités de paiement'},
-        {'t': 'p', 'text': f'**7.1 Prix.** En contrepartie des prestations, le Client verse au Prestataire la somme de {price} {basis}, selon l’échéancier de l’article 7.3, détaillé en Annexe 2.'},
-        {'t': 'p', 'text': f'**7.2 Taxes.** {taxes} Chaque Partie supporte les impôts et taxes qui lui incombent selon la législation fiscale gabonaise. Si le Client est tenu d’opérer une retenue à la source, il la déduit du paiement et en remet justificatif au Prestataire.'},
+        {'t': 'p', 'text': f'**7.1 Prix.** En contrepartie des prestations, le Client verse au Prestataire le net à payer, soit la somme de {price}, selon l’échéancier de l’article 7.3, détaillé en Annexe 2. Détail du montant à payer :'},
+    ]
+    if amount > 0:
+        b.append({'t': 'li', 'text': f"Prestation (MHT) : {fcfa(detail['mht'])} FCFA ;"})
+        b += [{'t': 'li', 'text': f"{line['name']} {_number(line['percent'])} % : {fcfa(line['amount'])} FCFA ;"} for line in detail['lines']]
+        b.append({'t': 'li', 'text': f"MTTC : {fcfa(detail['mttc'])} FCFA ;"})
+        if detail['tps']:
+            b.append({'t': 'li', 'text': f"TPS {tps_pct} % : {fcfa(detail['tps'])} FCFA, retenue, déclarée et reversée aux impôts par le Client ;"})
+        b.append({'t': 'li', 'text': f"**Net à payer : {fcfa(net)} FCFA.**"})
+    tps_clause = ''
+    if detail['tps_percent']:
+        withheld = f"{fcfa(detail['tps'])} FCFA" if amount > 0 else '[montant]'
+        tps_clause = (
+            f' Dans le cas d’espèce, le Client est tenu de procéder à une retenue du montant de {withheld} correspondant à la TPS de {tps_pct} %, '
+            'de la déclarer et de la reverser aux impôts. L’attestation de déclaration et de versement de la TPS est attendue par le Prestataire. '
+            'À défaut, le Client s’expose à des sanctions fiscales.'
+        )
+    b += [
+        {'t': 'p', 'text': f'**7.2 Taxes.** {taxes} Chaque Partie supporte les impôts et taxes qui lui incombent selon la législation fiscale gabonaise.{tps_clause}'},
         {'t': 'p', 'text': f'**7.3 Facturation et paiement.** Le Prestataire émet une facture mentionnant son identité, son NIF et son numéro RCCM, la désignation des prestations, le montant hors taxes, {invoice_taxes}et le montant total. {schedule_text}'},
         {'t': 'p', 'text': f"**7.4 Retard de paiement.** Tout retard de paiement entraîne de plein droit, après mise en demeure restée sans effet pendant 8 jours, des pénalités de retard au taux de {_number(c.get('late_penalty_rate') or 2)} % par mois, sans préjudice de tous autres droits du Prestataire."},
     ]
@@ -304,12 +340,13 @@ def contract_blocks(c: dict, settings: dict) -> list[dict]:
             rows.append({
                 'label': (t.get('label') or '').strip(),
                 'percentage': f'{_number(pct)} %',
-                'amount': f'{fcfa(amount * pct / 100)} FCFA',
+                'amount': f'{fcfa(net * pct / 100)} FCFA',
             })
         share = sum((Decimal(str(t.get('percentage') or 0)) for t in schedule), Decimal('0'))
+        # Échéances calculées sur le net à payer (ce que le Client verse).
         b.append({
             't': 'schedule', 'rows': rows, 'total_percentage': f'{_number(share)} %',
-            'total': f'{fcfa(amount * share / 100)} FCFA {"HT" if ht else "TTC"}',
+            'total': f'{fcfa(net * share / 100)} FCFA (net à payer)',
         })
     pricing = _text_blocks(c.get('annex_pricing'))
     if pricing:

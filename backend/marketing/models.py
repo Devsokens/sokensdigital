@@ -419,6 +419,13 @@ class Quote(LoggedModel):
     # création comme les taux : [{name, percent}] — percent en %.
     extra_taxes = models.JSONField(default=list, blank=True)
     total_ttc = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
+    # TPS retenue à la source (régime en vigueur) : total_ttc = MTTC (HT +
+    # CSS), la TPS est calculée sur le MTTC et déduite par le client. False :
+    # ancien régime (TPS ajoutée), gardé pour les devis déjà envoyés.
+    tps_retenue = models.BooleanField(default=True)
+    # Client soumis à la retenue de TPS (repris de la fiche client quand il y
+    # en a une, modifiable sur le devis).
+    tps_subject = models.BooleanField(default=True)
     # Crypto-random, not a sequential/guessable ID — this token IS the
     # public tracking link's authentication (docs/backend-specifications.md
     # §7.2 `/api/v1/public/quotes/track/{tracking_token}/`).
@@ -484,14 +491,31 @@ class Quote(LoggedModel):
         self.save(update_fields=['total_ht', 'total_ttc'])
 
     def total_tax_rate(self) -> Decimal:
-        """TPS + CSS + autres taxes, en fraction (0.19 = 19 %)."""
+        """Taxes ajoutées au HT, en fraction (0.01 = 1 %) : CSS + autres
+        taxes ; plus la TPS dans l'ancien régime (TPS ajoutée)."""
         extra = sum((Decimal(str(t.get('percent') or 0)) for t in (self.extra_taxes or [])), Decimal('0')) / 100
-        return Decimal(self.vat_rate or 0) + Decimal(self.css_rate or 0) + extra
+        added_tps = Decimal('0') if self.tps_retenue else Decimal(self.vat_rate or 0)
+        return added_tps + Decimal(self.css_rate or 0) + extra
+
+    @property
+    def withheld_tps_rate(self) -> Decimal:
+        """Taux de TPS retenue par le client (0 s'il n'y est pas soumis)."""
+        if not self.tps_retenue or not self.tps_subject:
+            return Decimal('0')
+        return Decimal(self.vat_rate or 0)
+
+    def tps_breakdown(self, base: Decimal) -> dict:
+        """MTTC, TPS retenue et net à payer pour une base HT."""
+        cents = Decimal('0.01')
+        mttc = (base * (1 + self.total_tax_rate())).quantize(cents)
+        tps = (mttc * self.withheld_tps_rate).quantize(cents)
+        return {'mttc': mttc, 'tps': tps, 'net': mttc - tps}
 
     def tax_lines(self, base: Decimal) -> list[dict]:
-        """[{name, percent, amount}] sur une base HT : TPS, CSS, autres."""
+        """[{name, percent, amount}] des taxes ajoutées au HT : CSS, autres
+        (et TPS dans l'ancien régime). La TPS retenue est à part (tps_breakdown)."""
         lines = []
-        for name, rate in (('TPS', self.vat_rate), ('CSS', self.css_rate)):
+        for name, rate in (('TPS', 0 if self.tps_retenue else self.vat_rate), ('CSS', self.css_rate)):
             if rate:
                 lines.append({'name': name, 'percent': Decimal(rate) * 100, 'amount': base * Decimal(rate)})
         for tax in self.extra_taxes or []:
@@ -1018,6 +1042,9 @@ class ServiceContract(LoggedModel):
     quote = models.ForeignKey(
         Quote, on_delete=models.SET_NULL, null=True, blank=True, related_name='contracts',
     )
+    # Client soumis à la retenue de TPS : l'article 7 présente le net à payer
+    # (MTTC − TPS) et l'obligation de déclarer et reverser la TPS.
+    tps_subject = models.BooleanField(default=True)
 
     # Le Client
     client_name = models.CharField(max_length=255, blank=True)

@@ -716,8 +716,9 @@ class InvoiceViewSetTests(APITestCase):
             'client_name': 'Acme SARL', 'issue_date': '2026-07-15', 'amount_ht': '1000', 'vat_rate': '0.18',
         }, format='json')
         self.assertEqual(response.status_code, 201)
-        # HT 1000 + TPS 18 % (180) + CSS 1 % (10).
-        self.assertEqual(Decimal(response.json()['amount_ttc']), Decimal('1190.00'))
+        # MTTC = HT 1000 + CSS 1 % (10) ; TPS 18 % du MTTC retenue par le client.
+        self.assertEqual(Decimal(response.json()['amount_ttc']), Decimal('1010.00'))
+        self.assertEqual(Decimal(response.json()['net_to_pay']), Decimal('828.20'))
         self.assertEqual(response.json()['status'], 'BROUILLON')
 
     def test_negative_vat_rate_is_refused(self):
@@ -1142,11 +1143,11 @@ class PaymentAmountRulesTests(APITestCase):
 
         self.assertEqual(Decimal(received.data['total_paid']), Decimal('100'))
         self.assertEqual(
-            Decimal(received.data['remaining']), self.invoice.amount_ttc - Decimal('100'),
+            Decimal(received.data['remaining']), self.invoice.net_to_pay - Decimal('100'),
         )
 
     def test_payment_above_remaining_is_refused(self):
-        response = self._create(self.invoice.amount_ttc + Decimal('1'))
+        response = self._create(self.invoice.net_to_pay + Decimal('1'))
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('amount', response.data)
@@ -1156,7 +1157,7 @@ class PaymentAmountRulesTests(APITestCase):
         first = self._create(Decimal('200'))
         self._receive(first.data['id'])
 
-        response = self._create(self.invoice.amount_ttc)
+        response = self._create(self.invoice.net_to_pay)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Payment.objects.count(), 1)
 
@@ -1164,7 +1165,7 @@ class PaymentAmountRulesTests(APITestCase):
         first = self._create(Decimal('200'))
         self._receive(first.data['id'])
 
-        response = self._create(self.invoice.amount_ttc - Decimal('200'))
+        response = self._create(self.invoice.net_to_pay - Decimal('200'))
         self.assertEqual(response.status_code, 201, response.data)
 
     def test_negative_amount_is_refused(self):

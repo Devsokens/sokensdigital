@@ -47,6 +47,8 @@ def quote_total_label(quote) -> str:
     partir des lignes, comme le PDF, plutôt que lu dans les totaux stockés."""
     lines = list(quote.lines.all())
     total = sum((line.total_line for line in lines), Decimal('0')) - Decimal(quote.discount_amount or 0)
+    if quote.tps_retenue:
+        return f'Net à payer : {_fcfa(quote.tps_breakdown(total)["net"])}'
     if QuoteSettings.load().amount_basis == QuoteSettings.AmountBasis.HT:
         return f'Montant total HT : {_fcfa(total)}'
     return f'Montant total TTC : {_fcfa(total * (1 + quote.total_tax_rate()))}'
@@ -60,6 +62,7 @@ def render_quote_html(quote) -> str:
     # Même calcul que l'aperçu : total des lignes moins la remise (HT).
     total = sum((line.total_line for line in lines), Decimal('0')) - Decimal(quote.discount_amount or 0)
     terms = quote.payment_terms or settings_obj.default_payment_terms or []
+    breakdown = quote.tps_breakdown(total)
 
     payment_terms = []
     for term in terms:
@@ -96,6 +99,13 @@ def render_quote_html(quote) -> str:
             for t in quote.tax_lines(total)
         ],
         'total_ttc': _fcfa(total * (1 + quote.total_tax_rate())),
+        # TPS retenue à la source : MHT, CSS, MTTC, TPS retenue, net à payer.
+        'tps_retenue': quote.tps_retenue,
+        'show_tps': bool(quote.withheld_tps_rate),
+        'tps_percent': f"{(Decimal(quote.vat_rate or 0) * 100).normalize():f}".replace('.', ','),
+        'tps_amount': _fcfa(breakdown['tps']),
+        'mttc': _fcfa(breakdown['mttc']),
+        'net_to_pay': _fcfa(breakdown['net']),
         'payment_terms': payment_terms,
         'payment_methods': [
             m.get('label', '') if isinstance(m, dict) else str(m)

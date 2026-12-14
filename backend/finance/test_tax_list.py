@@ -91,7 +91,7 @@ class TaxListTests(APITestCase):
         QuoteLine.objects.create(quote=quote, service_title='Site', quantity=1, unit_price=Decimal('100000'))
         quote.recalculate_totals()
         quote.refresh_from_db()
-        self.assertEqual(quote.total_ttc, Decimal('120000.00'))  # 18 % + 2 %
+        self.assertEqual(quote.total_ttc, Decimal('102000.00'))  # MTTC : HT + 2 % (TPS retenue à part)
         html = render_quote_html(quote)
         self.assertIn('Taxe X 2 %', html)
         self.assertNotIn('CSS', html.split('Total HT')[-1].split('</p>')[0])
@@ -100,7 +100,7 @@ class TaxListTests(APITestCase):
             client_name='Acme', vat_rate=quote.vat_rate, css_rate=quote.css_rate,
             extra_taxes=quote.extra_taxes, lines=[{'description': 'Site', 'quantity': 1, 'unit_price': 100000}],
         )
-        self.assertEqual(invoice.amount_ttc, Decimal('120000.00'))
+        self.assertEqual(invoice.amount_ttc, Decimal('102000.00'))
 
     def test_tps_accepts_one_decimal(self):
         """TPS à 9,5 % : enregistrée au dixième, appliquée aux nouvelles factures."""
@@ -114,4 +114,6 @@ class TaxListTests(APITestCase):
             client_name='Acme', **document_taxes(),
             lines=[{'description': 'Site', 'quantity': 1, 'unit_price': 100000}],
         )
-        self.assertEqual(invoice.amount_ttc, Decimal('110500.00'))  # + 9 500 TPS + 1 000 CSS
+        self.assertEqual(invoice.amount_ttc, Decimal('101000.00'))  # MTTC : + 1 000 CSS
+        self.assertEqual(invoice.vat_amount, Decimal('9595.00'))  # 9,5 % du MTTC, retenue
+        self.assertEqual(invoice.net_to_pay, Decimal('91405.00'))

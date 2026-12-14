@@ -50,7 +50,9 @@ def create_period_invoice(subscription, user):
         ]
         vat, css = Decimal(str(settings_obj.vat_rate)), Decimal(str(settings_obj.css_rate))
         ttc = Decimal(str(sub.price_ttc())).quantize(CENTS)
-        ht = ht_for_ttc(ttc, vat, css, [Decimal(str(t['percent'])) for t in extras])
+        # Prix de l'offre = MTTC (HT + CSS) : la TPS est retenue par le client
+        # sur ce montant, elle n'entre pas dans le calcul du HT.
+        ht = ht_for_ttc(ttc, Decimal('0'), css, [Decimal(str(t['percent'])) for t in extras])
         label = 'Abonnement annuel' if sub.offer.kind == sub.offer.Kind.ANNUEL else 'Abonnement mensuel'
         invoice = Invoice.objects.create(
             client=sub.client,
@@ -58,6 +60,7 @@ def create_period_invoice(subscription, user):
             quote=sub.quote,
             amount_ht=ht,
             vat_rate=vat,
+            tps_subject=sub.client.vat_subject,
             css_rate=css,
             extra_taxes=extras,
             lines=[{

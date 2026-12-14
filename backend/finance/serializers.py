@@ -243,11 +243,11 @@ class InvoiceSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'invoice_number', 'client', 'client_name', 'client_company_name', 'quote', 'quote_number',
             'issue_date', 'due_date', 'lines', 'discount_amount', 'discount_reason', 'document_color',
-            'amount_ht', 'vat_rate', 'vat_amount', 'css_rate', 'css_amount', 'extra_taxes', 'amount_ttc', 'amount_paid',
+            'amount_ht', 'vat_rate', 'vat_amount', 'css_rate', 'css_amount', 'extra_taxes', 'amount_ttc', 'tps_retenue', 'tps_subject', 'net_to_pay', 'amount_paid',
             'is_subscription', 'contact_emails', 'status', 'created_by', 'validated_by', 'validated_at', 'created_at',
         ]
         read_only_fields = [
-            'invoice_number', 'vat_amount', 'css_amount', 'amount_ttc', 'status', 'created_by', 'validated_by', 'validated_at',
+            'invoice_number', 'vat_amount', 'css_amount', 'amount_ttc', 'tps_retenue', 'net_to_pay', 'status', 'created_by', 'validated_by', 'validated_at',
             'client_company_name',
         ]
 
@@ -342,6 +342,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
         for key in ('vat_rate', 'css_rate', 'extra_taxes'):
             if key not in self.initial_data:
                 validated_data[key] = current[key]
+        # Retenue de TPS : selon la fiche client, sauf choix explicite.
+        client = validated_data.get('client')
+        if 'tps_subject' not in self.initial_data and client is not None:
+            validated_data['tps_subject'] = client.vat_subject
         return super().create(validated_data)
 
 
@@ -452,7 +456,7 @@ class PaymentSerializer(serializers.ModelSerializer):
     def get_remaining(self, obj):
         """Montant restant à payer."""
         total_paid = self.get_total_paid(obj)
-        return max(Decimal('0'), obj.invoice.amount_ttc - total_paid)
+        return max(Decimal('0'), obj.invoice.net_to_pay - total_paid)
 
     def validate_amount(self, value):
         if value <= 0:
@@ -477,8 +481,8 @@ class PaymentSerializer(serializers.ModelSerializer):
             total=models.Sum('amount'),
         )['total'] or Decimal('0')
 
-        if already_paid + amount > invoice.amount_ttc:
-            remaining = invoice.amount_ttc - already_paid
+        if already_paid + amount > invoice.net_to_pay:
+            remaining = invoice.net_to_pay - already_paid
             raise serializers.ValidationError({
                 'amount': (
                     f'Ce versement dépasse le restant dû sur la facture '

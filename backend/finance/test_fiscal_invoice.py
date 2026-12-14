@@ -20,9 +20,36 @@ class FiscalInvoiceTests(APITestCase):
 
     def test_amounts_include_vat_and_css(self):
         self.assertEqual(self.invoice.amount_ht, Decimal('100000'))
-        self.assertEqual(self.invoice.vat_amount, Decimal('18000.00'))
+        # TPS retenue à la source, calculée sur le MTTC (HT + CSS).
         self.assertEqual(self.invoice.css_amount, Decimal('1000.00'))
-        self.assertEqual(self.invoice.amount_ttc, Decimal('119000.00'))
+        self.assertEqual(self.invoice.amount_ttc, Decimal('101000.00'))
+        self.assertEqual(self.invoice.vat_amount, Decimal('18180.00'))
+        self.assertEqual(self.invoice.net_to_pay, Decimal('82820.00'))
+
+    def test_reference_example_tps_9_5(self):
+        """Exemple de référence : 200 000 MHT, CSS 1 % = 2 000, MTTC 202 000,
+        TPS 9,5 % = 19 190 retenue par le client, net à payer 182 810."""
+        invoice = Invoice.objects.create(
+            client=self.client_obj, vat_rate=Decimal('0.095'), css_rate=Decimal('0.01'),
+            lines=[{'description': 'Prestation', 'quantity': 1, 'unit_price': 200000}],
+        )
+        self.assertEqual(invoice.css_amount, Decimal('2000.00'))
+        self.assertEqual(invoice.amount_ttc, Decimal('202000.00'))
+        self.assertEqual(invoice.vat_amount, Decimal('19190.00'))
+        self.assertEqual(invoice.net_to_pay, Decimal('182810.00'))
+        html = render_invoice_html(invoice)
+        for needle in ('Prestation (MHT)', 'MTTC', 'TPS 9,5 %', 'retenue, déclarée et reversée aux impôts par le client', 'Net à payer'):
+            self.assertIn(needle, html)
+
+    def test_client_not_subject_pays_mttc(self):
+        self.client_obj.vat_subject = False
+        self.client_obj.save()
+        invoice = Invoice.objects.create(
+            client=self.client_obj, tps_subject=False, vat_rate=Decimal('0.095'), css_rate=Decimal('0.01'),
+            lines=[{'description': 'Prestation', 'quantity': 1, 'unit_price': 200000}],
+        )
+        self.assertEqual(invoice.vat_amount, Decimal('0.00'))
+        self.assertEqual(invoice.net_to_pay, Decimal('202000.00'))
 
     def test_number_is_sequential(self):
         second = Invoice.objects.create(client=self.client_obj, amount_ht=Decimal('1000'))
@@ -90,12 +117,12 @@ class TaxRatesTests(APITestCase):
         self.assertEqual(res.status_code, 201, res.content)
         self.assertEqual(Decimal(res.json()['vat_rate']), Decimal('0.16'))
         self.assertEqual(Decimal(res.json()['css_rate']), Decimal('0.02'))
-        self.assertEqual(Decimal(res.json()['amount_ttc']), Decimal('1180.00'))
+        self.assertEqual(Decimal(res.json()['amount_ttc']), Decimal('1020.00'))
         # Taux précisé sur la facture : prioritaire.
         res = self.compta_client.post('/api/v1/finance/invoices/', {
             'client_name': 'Y', 'issue_date': '2026-11-01', 'amount_ht': '1000', 'vat_rate': '0.18', 'css_rate': '0.01',
         }, format='json')
-        self.assertEqual(Decimal(res.json()['amount_ttc']), Decimal('1190.00'))
+        self.assertEqual(Decimal(res.json()['amount_ttc']), Decimal('1010.00'))
 
     def test_rates_are_bounded(self):
         url = '/api/v1/finance/settings/tax-rates/'
@@ -114,9 +141,9 @@ class DashboardTaxTotalsTests(APITestCase):
         Invoice.objects.create(client_name='B', amount_ht=Decimal('50000'), issue_date='2026-03-02')  # brouillon : exclu
         t = invoice_tax_totals(2026)['this_year']
         self.assertEqual(t['invoices'], 1)
-        self.assertEqual(Decimal(t['vat']), Decimal('18000'))
+        self.assertEqual(Decimal(t['vat']), Decimal('18180'))  # 18 % du MTTC 101 000
         self.assertEqual(Decimal(t['css']), Decimal('1000'))
-        self.assertEqual(Decimal(t['total_taxes']), Decimal('19000'))
+        self.assertEqual(Decimal(t['total_taxes']), Decimal('19180'))
 
 
 class BesoinSheetGerantTests(APITestCase):

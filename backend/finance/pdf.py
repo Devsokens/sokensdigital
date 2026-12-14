@@ -132,7 +132,9 @@ def render_invoice_html(invoice) -> str:
         'vat_amount': f'{_amount(invoice.vat_amount)} FCFA',
         'amount_ttc': f'{_amount(invoice.amount_ttc)} FCFA',
         'amount_paid': f'{_amount(amount_paid)} FCFA',
-        'amount_due': f'{_amount(max(invoice.amount_ttc - amount_paid, Decimal("0")))} FCFA',
+        'amount_due': f'{_amount(max(invoice.net_to_pay - amount_paid, Decimal("0")))} FCFA',
+        'tps_retenue': invoice.tps_retenue,
+        'net_to_pay': f'{_amount(invoice.net_to_pay)} FCFA',
         'payment_methods': [
             m.get('label', '') if isinstance(m, dict) else str(m)
             for m in (settings_obj.payment_methods or [])
@@ -157,7 +159,7 @@ def render_receipt_html(receipt) -> str:
         created_at__lte=payment.created_at,
     )
     paid_to_date = sum((p.amount for p in received), Decimal('0'))
-    remaining = max(invoice.amount_ttc - paid_to_date, Decimal('0'))
+    remaining = max(invoice.net_to_pay - paid_to_date, Decimal('0'))
     client_label = invoice.client.company_name if invoice.client_id else (invoice.client_name or 'Client')
     context = {
         'receipt': receipt,
@@ -171,7 +173,7 @@ def render_receipt_html(receipt) -> str:
         'payment_date': payment.payment_date.strftime('%d/%m/%Y'),
         'method': payment.get_payment_method_display(),
         'amount': f'{_amount(payment.amount)} FCFA',
-        'invoice_total': f'{_amount(invoice.amount_ttc)} FCFA',
+        'invoice_total': f'{_amount(invoice.net_to_pay)} FCFA',
         'paid_to_date': f'{_amount(paid_to_date)} FCFA',
         'remaining': f'{_amount(remaining)} FCFA',
         'settled': remaining <= 0,

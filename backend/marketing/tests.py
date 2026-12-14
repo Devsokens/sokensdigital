@@ -588,9 +588,11 @@ class QuoteViewSetTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertEqual(body['status'], 'BROUILLON')
-        # 10*500 + 5*200 = 6000 HT, TTC = 6000 * (1 + TPS 18 % + CSS 1 %) = 7140.00
+        # 10*500 + 5*200 = 6000 HT, MTTC = 6000 + CSS 1 % = 6060.00 ;
+        # TPS 18 % du MTTC (1090.80) retenue par le client : net 4969.20.
         self.assertEqual(body['total_ht'], '6000.00')
-        self.assertEqual(body['total_ttc'], '7140.00')
+        self.assertEqual(body['total_ttc'], '6060.00')
+        self.assertEqual(body['net_to_pay'], '4969.20')
         self.assertTrue(body['quote_number'].startswith('DEV-'))
 
     def test_outsider_forbidden(self):
@@ -1984,7 +1986,7 @@ class QuoteSettingsTaxRatesTests(APITestCase):
         }, format='json')
         self.assertEqual(res.status_code, 201, res.content)
         self.assertEqual(res.json()['css_rate'], '0.020')
-        self.assertEqual(res.json()['total_ttc'], '1200.00')
+        self.assertEqual(res.json()['total_ttc'], '1020.00')
 
 class SpecificationPdfSendTests(TestCase):
     """Cahier des charges : PDF joint à l'e-mail, modèle specification_send."""

@@ -55,10 +55,10 @@ def notify_overdue_invoices(today):
     count = 0
     invoices = Invoice.objects.filter(status=Invoice.Status.VALIDEE, due_date__lt=today).select_related('created_by')
     for invoice in invoices:
-        if invoice.amount_paid >= invoice.amount_ttc:
+        if invoice.amount_paid >= invoice.net_to_pay:
             continue
         days = (today - invoice.due_date).days
-        due = invoice.amount_ttc - invoice.amount_paid
+        due = invoice.net_to_pay - invoice.amount_paid
         for user in overdue_invoice_recipients(invoice):
             notify(
                 user,

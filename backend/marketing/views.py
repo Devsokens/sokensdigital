@@ -1128,6 +1128,8 @@ class QuoteViewSet(viewsets.ModelViewSet):
             document_color=quote.document_color,
             # Mêmes taxes que le devis accepté par le client.
             vat_rate=quote.vat_rate,
+            tps_retenue=quote.tps_retenue,
+            tps_subject=quote.tps_subject,
             css_rate=quote.css_rate,
             extra_taxes=[{'name': t.get('name'), 'percent': t.get('percent')} for t in (quote.extra_taxes or [])],
             issue_date=timezone.now().date(),

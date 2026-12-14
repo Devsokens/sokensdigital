@@ -32,7 +32,7 @@ def on_invoice_paid(invoice) -> bool:
         return False
     # Défense en profondeur : seule une facture validée (écriture passée)
     # et entièrement payée ouvre la période.
-    if invoice.status != invoice.Status.VALIDEE or invoice.amount_paid < invoice.amount_ttc:
+    if invoice.status != invoice.Status.VALIDEE or invoice.amount_paid < invoice.net_to_pay:
         return False
     with transaction.atomic():
         locked = ServicePeriod.objects.select_for_update().get(pk=period.pk)

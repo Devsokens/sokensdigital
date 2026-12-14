@@ -108,6 +108,7 @@
   .xdense .legal-footer { margin-top: 10px; }
   .xdense .billed, .xdense .company { line-height: 1.35; }
   .xdense .sign-box { height: 60px; }
+  .tps-note { display: block; font-size: 8.5px; font-weight: normal; color: #737373; }
 </style>
 </head>
 <body>
@@ -167,6 +168,17 @@
           <tr class="detail"><td class="label">Sous-total</td><td class="value">{{ subtotal }}</td></tr>
           <tr class="detail discount"><td class="label">Réduction{% if discount_reason %} ({{ discount_reason }}){% endif %}</td><td class="value">− {{ discount }}</td></tr>
           {% endif %}
+          {% if tps_retenue %}
+          {# Présentation de la TPS retenue à la source : Prestation (MHT), CSS, MTTC, TPS retenue, net à payer. #}
+          <tr class="detail"><td class="label">Prestation (MHT)</td><td class="value">{{ amount_ht }}</td></tr>
+          {% if show_css %}<tr class="detail"><td class="label">CSS {{ css_percent }} %</td><td class="value">{{ css_amount }}</td></tr>{% endif %}
+          {% for tax in extra_taxes %}<tr class="detail"><td class="label">{{ tax.name }} {{ tax.percent }} %</td><td class="value">{{ tax.amount }}</td></tr>{% endfor %}
+          <tr class="detail"><td class="label">MTTC</td><td class="value">{{ amount_ttc }}</td></tr>
+          {% if show_vat %}
+          <tr class="detail"><td class="label">TPS {{ vat_percent }} % <span class="tps-note">— retenue, déclarée et reversée aux impôts par le client</span></td><td class="value">− {{ vat_amount }}</td></tr>
+          {% endif %}
+          <tr class="strong due"><td class="label">Net à payer</td><td class="value">{{ net_to_pay }}</td></tr>
+          {% else %}
           {% if show_vat %}
           <tr class="detail"><td class="label">Total HT</td><td class="value">{{ amount_ht }}</td></tr>
           <tr class="detail"><td class="label">TPS {{ vat_percent }} %</td><td class="value">{{ vat_amount }}</td></tr>
@@ -179,6 +191,7 @@
           {% for tax in extra_taxes %}<tr class="detail"><td class="label">{{ tax.name }} {{ tax.percent }} %</td><td class="value">{{ tax.amount }}</td></tr>{% endfor %}
           <tr class="detail"><td class="label">Total TTC</td><td class="value">{{ amount_ttc }}</td></tr>
           <tr class="strong due"><td class="label">Total à payer</td><td class="value">{{ amount_ttc }}</td></tr>
+          {% endif %}
           <tr class="strong paid"><td class="label">Déjà payé</td><td class="value">{{ amount_paid }}</td></tr>
           <tr class="strong"><td class="label">Reste à payer</td><td class="value">{{ amount_due }}</td></tr>
         </table>

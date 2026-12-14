@@ -70,10 +70,33 @@ class ServiceContractTests(APITestCase):
     def test_document_text(self):
         contract = ServiceContract.objects.get(pk=self._create(duration='4 mois')['id'])
         html = render_contract_html(contract)
-        self.assertIn('2 500 000 (deux millions cinq cent mille) francs CFA', html)
         self.assertIn('pour une durée de 4 mois', html)
         self.assertIn('ANNEXE 2', html)
-        self.assertIn('500 000 FCFA', html)  # 20 % de l'échéancier
+
+    def test_article_7_net_to_pay_and_tps_withholding(self):
+        """Exemple de référence : 200 000 MHT, CSS 1 %, TPS 9,5 % retenue."""
+        from decimal import Decimal
+        from finance.models import FinanceSettings
+        from marketing.contract_document import fcfa
+        fs = FinanceSettings.load()
+        fs.vat_rate, fs.css_rate, fs.extra_taxes = Decimal('0.095'), Decimal('0.01'), []
+        fs.save()
+        contract = ServiceContract.objects.get(pk=self._create(amount='200000', amount_basis='HT')['id'])
+        html = render_contract_html(contract).replace('\u00a0', ' ')
+        for needle in (
+            f"Prestation (MHT) : {fcfa(200000)} FCFA", f"CSS 1 % : {fcfa(2000)} FCFA", f"MTTC : {fcfa(202000)} FCFA",
+            f"TPS 9,5 % : {fcfa(19190)} FCFA", f"Net à payer : {fcfa(182810)} FCFA",
+            'le Client verse au Prestataire le net à payer',
+            f"retenue du montant de {fcfa(19190)} FCFA correspondant à la TPS de 9,5 %",
+            'L’attestation de déclaration et de versement de la TPS est attendue par le Prestataire',
+        ):
+            self.assertIn(needle, html)
+        # Client non soumis : ni retenue ni clause.
+        ServiceContract.objects.filter(pk=contract.pk).update(tps_subject=False)
+        contract.refresh_from_db()
+        html = render_contract_html(contract).replace('\u00a0', ' ')
+        self.assertIn(f"Net à payer : {fcfa(202000)} FCFA", html)
+        self.assertNotIn('retenue du montant', html)
         self.assertIn('class="band"', html)
 
     def test_placeholders_and_options(self):

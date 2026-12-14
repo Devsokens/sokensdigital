@@ -316,6 +316,15 @@ class Invoice(LoggedModel):
     # HT. Copiées des paramètres Finance à l'émission, puis figées.
     extra_taxes = models.JSONField(default=list, blank=True)
     amount_ttc = models.DecimalField(max_digits=12, decimal_places=2, editable=False)
+    # TPS retenue à la source par le client (régime en vigueur) : calculée sur
+    # le MTTC (HT + CSS), déclarée et reversée par le client, et déduite du
+    # montant qu'il verse. False : ancien régime (TPS ajoutée au TTC), gardé
+    # pour les factures validées avant ce changement.
+    tps_retenue = models.BooleanField(default=True)
+    # Client soumis à la retenue de TPS (fiche client, ou devis d'origine).
+    tps_subject = models.BooleanField(default=True)
+    # Ce que le client verse réellement : MTTC − TPS retenue (ou TTC).
+    net_to_pay = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0'), editable=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.BROUILLON)
     # Lignes du document : [{description, quantity, unit_price, note}] — note
     # facultative affichée sous le prix (« soit 20 % du montant total » pour
@@ -369,15 +378,31 @@ class Invoice(LoggedModel):
         if self.lines:
             self.amount_ht = self.lines_total() - (self.discount_amount or Decimal('0'))
         cents = Decimal('0.01')
-        self.vat_amount = (self.amount_ht * (self.vat_rate or 0)).quantize(cents)
         self.css_amount = (self.amount_ht * (self.css_rate or 0)).quantize(cents)
         extra_total = Decimal('0')
         for tax in self.extra_taxes or []:
             amount = (self.amount_ht * Decimal(str(tax.get('percent') or 0)) / 100).quantize(cents)
             tax['amount'] = str(amount)
             extra_total += amount
-        self.amount_ttc = (self.amount_ht + self.vat_amount + self.css_amount + extra_total).quantize(cents)
+        if self.tps_retenue:
+            # MTTC = HT + CSS (+ autres taxes) ; la TPS est calculée sur le
+            # MTTC et retenue par le client : net à payer = MTTC − TPS.
+            self.amount_ttc = (self.amount_ht + self.css_amount + extra_total).quantize(cents)
+            rate = (self.vat_rate or 0) if self.tps_subject else 0
+            self.vat_amount = (self.amount_ttc * rate).quantize(cents)
+            self.net_to_pay = self.amount_ttc - self.vat_amount
+        else:
+            # Ancien régime (factures validées avant le passage à la retenue) :
+            # TPS ajoutée au HT, le client paie le TTC.
+            self.vat_amount = (self.amount_ht * (self.vat_rate or 0)).quantize(cents)
+            self.amount_ttc = (self.amount_ht + self.vat_amount + self.css_amount + extra_total).quantize(cents)
+            self.net_to_pay = self.amount_ttc
         super().save(*args, **kwargs)
+
+    @property
+    def amount_due(self) -> Decimal:
+        """Reste à encaisser : net à payer moins les versements reçus."""
+        return max(self.net_to_pay - self.amount_paid, Decimal('0'))
 
 
 class BankStatementImport(LoggedModel):
@@ -504,10 +529,10 @@ class Payment(LoggedModel):
             total=models.Sum('amount')
         )['total'] or Decimal('0')
 
-        if total_existing + self.amount > self.invoice.amount_ttc:
+        if total_existing + self.amount > self.invoice.net_to_pay:
             raise ValidationError(
                 f'Versement dépasse montant facture. Déjà payé: {total_existing}, '
-                f'Versement: {self.amount}, Total facture: {self.invoice.amount_ttc}'
+                f'Versement: {self.amount}, Net à payer: {self.invoice.net_to_pay}'
             )
 
     @property
@@ -516,7 +541,7 @@ class Payment(LoggedModel):
         total = self.invoice.payments.filter(status=self.Status.RECU).aggregate(
             total=models.Sum('amount')
         )['total'] or Decimal('0')
-        return (total + (self.amount if self.status == self.Status.RECU else Decimal('0'))) >= self.invoice.amount_ttc
+        return (total + (self.amount if self.status == self.Status.RECU else Decimal('0'))) >= self.invoice.net_to_pay
 
 
 class PaymentReceipt(LoggedModel):
