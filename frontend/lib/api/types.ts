@@ -487,6 +487,11 @@ export interface PublicQuote {
   discount_amount: string;
   total_ht: string;
   total_ttc: string;
+  vat_rate?: string;
+  tps_retenue?: boolean;
+  tps_subject?: boolean;
+  tps_amount?: string;
+  net_to_pay?: string;
   lines: QuoteLine[];
   signed_at: string | null;
   signature_url: string;
@@ -514,7 +519,15 @@ export interface Quote {
   css_rate?: string;
   /** Autres taxes figées à la création du devis, percent en %. */
   extra_taxes?: DocumentTax[];
+  /** MTTC (HT + CSS + autres taxes) ; TTC de l'ancien régime si tps_retenue = false. */
   total_ttc: string;
+  /** TPS retenue à la source par le client (régime en vigueur). */
+  tps_retenue?: boolean;
+  /** Client soumis à la retenue de TPS. */
+  tps_subject?: boolean;
+  tps_amount?: string;
+  /** Ce que le client verse : MTTC − TPS retenue. */
+  net_to_pay?: string;
   tracking_token: string;
   sent_at: string | null;
   opened_at: string | null;
@@ -975,7 +988,14 @@ export interface Invoice {
   css_amount?: string;
   /** Autres taxes (en plus de la TPS et de la CSS), taux en %. */
   extra_taxes?: InvoiceExtraTax[];
+  /** MTTC (HT + CSS + autres taxes) ; TTC de l'ancien régime si tps_retenue = false. */
   amount_ttc: string;
+  /** TPS retenue à la source par le client (régime en vigueur). */
+  tps_retenue?: boolean;
+  /** Client soumis à la retenue de TPS. */
+  tps_subject?: boolean;
+  /** Ce que le client verse : MTTC − TPS retenue. */
+  net_to_pay?: string;
   /** Versements reçus ou enregistrés. */
   amount_paid: string;
   /** Facture d'un mois d'abonnement (suppression : Super-Admin uniquement). */

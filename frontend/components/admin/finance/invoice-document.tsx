@@ -25,6 +25,11 @@ export interface InvoiceDocumentData {
   /** Autres taxes, taux en %. */
   extra_taxes?: { name: string; percent: string }[];
   amount_paid: number;
+  /** TPS retenue à la source par le client (régime en vigueur). false :
+   * ancien régime, TPS ajoutée au TTC (factures validées avant le changement). */
+  tps_retenue?: boolean;
+  /** Client soumis à la retenue de TPS. */
+  tps_subject?: boolean;
   /** Devis d'origine, rappelé dans l'encadré pour la traçabilité. */
   quote_number?: string | null;
 }
@@ -48,8 +53,10 @@ function quantity(value: string) {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
 }
 
-/** Mêmes calculs que le serveur : HT = lignes − réduction,
- * TTC = HT + TPS + CSS (Contribution Spéciale de Solidarité, 1 % par défaut). */
+/** Mêmes calculs que le serveur (finance.models.Invoice.save) :
+ * HT = lignes − réduction ; MTTC = HT + CSS (+ autres taxes) ; TPS = taux ×
+ * MTTC, retenue par le client ; net à payer = MTTC − TPS. Ancien régime
+ * (retenue = false) : TTC = HT + TPS + CSS, le client paie le TTC. */
 export function invoiceTotals(
   lines: InvoiceLine[],
   discount: number,
@@ -57,14 +64,23 @@ export function invoiceTotals(
   paid: number,
   cssRate = 0.01,
   extraTaxes: { name: string; percent: string }[] = [],
+  { retenue = true, subject = true }: { retenue?: boolean; subject?: boolean } = {},
 ) {
+  const round = (v: number) => Math.round(v * 100) / 100;
   const subtotal = lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0);
   const ht = subtotal - discount;
-  const vat = Math.round(ht * vatRate * 100) / 100;
-  const css = Math.round(ht * cssRate * 100) / 100;
+  const css = round(ht * cssRate);
   const extras = extraTaxes.map((t) => ({ ...t, amount: Math.round(ht * (Number(t.percent) || 0)) / 100 }));
-  const ttc = ht + vat + css + extras.reduce((sum, t) => sum + t.amount, 0);
-  return { subtotal, discount, ht, vat, css, extras, ttc, paid, due: Math.max(ttc - paid, 0) };
+  const added = css + extras.reduce((sum, t) => sum + t.amount, 0);
+  if (retenue) {
+    const ttc = round(ht + added);
+    const vat = round(ttc * (subject ? vatRate : 0));
+    const net = ttc - vat;
+    return { subtotal, discount, ht, vat, css, extras, ttc, net, retenue, paid, due: Math.max(net - paid, 0) };
+  }
+  const vat = round(ht * vatRate);
+  const ttc = ht + vat + added;
+  return { subtotal, discount, ht, vat, css, extras, ttc, net: ttc, retenue, paid, due: Math.max(ttc - paid, 0) };
 }
 
 export function InvoiceDocument({
@@ -79,7 +95,12 @@ export function InvoiceDocument({
   fiscal?: InvoiceFiscal | null;
 }) {
   const cssRate = invoice.css_rate ?? 0.01;
-  const totals = invoiceTotals(invoice.lines, invoice.discount_amount, invoice.vat_rate, invoice.amount_paid, cssRate, invoice.extra_taxes ?? []);
+  const totals = invoiceTotals(invoice.lines, invoice.discount_amount, invoice.vat_rate, invoice.amount_paid, cssRate, invoice.extra_taxes ?? [], {
+    retenue: invoice.tps_retenue ?? true,
+    subject: invoice.tps_subject ?? true,
+  });
+  const row = "px-2.5 py-0.5 text-right tracking-wide text-neutral-500 uppercase";
+  const val = "px-2.5 py-0.5 text-right whitespace-nowrap";
   const clientLabel = invoice.client_name || "Client";
   const lines = invoice.lines.filter((l) => l.description || Number(l.unit_price));
 
@@ -178,6 +199,47 @@ export function InvoiceDocument({
                   </tr>
                 </>
               )}
+              {totals.retenue ? (
+                <>
+                  {/* TPS retenue à la source : MHT, CSS, MTTC, TPS retenue, net à payer (comme le PDF). */}
+                  <tr className="text-[10.5px]">
+                    <td className={row}>Prestation (MHT)</td>
+                    <td className={val}>{amount(totals.ht)} FCFA</td>
+                  </tr>
+                  {cssRate > 0 && (
+                    <tr className="text-[10.5px]">
+                      <td className={row}>CSS {pct(cssRate)} %</td>
+                      <td className={val}>{amount(totals.css)} FCFA</td>
+                    </tr>
+                  )}
+                  {totals.extras.map((tax) => (
+                    <tr key={tax.name} className="text-[10.5px]">
+                      <td className={row}>{tax.name} {String(Number(tax.percent)).replace(".", ",")} %</td>
+                      <td className={val}>{amount(tax.amount)} FCFA</td>
+                    </tr>
+                  ))}
+                  <tr className="text-[10.5px]">
+                    <td className={row}>MTTC</td>
+                    <td className={val}>{amount(totals.ttc)} FCFA</td>
+                  </tr>
+                  {totals.vat > 0 && (
+                    <tr className="text-[10.5px]">
+                      <td className={row}>
+                        TPS {pct(invoice.vat_rate)} %
+                        <span className="block text-[8.5px] normal-case tracking-normal">retenue, déclarée et reversée aux impôts par le client</span>
+                      </td>
+                      <td className={val}>− {amount(totals.vat)} FCFA</td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className="px-2.5 py-[7px] text-right tracking-wide uppercase" style={{ color: accentColor }}>Net à payer</td>
+                    <td className="min-w-[92px] px-2.5 py-[7px] text-right whitespace-nowrap text-white" style={{ background: accentColor, ...printColorAdjust }}>
+                      {amount(totals.net)} FCFA
+                    </td>
+                  </tr>
+                </>
+              ) : (
+              <>
               {(invoice.vat_rate > 0 || cssRate > 0 || totals.extras.length > 0) && (
                 <>
                   <tr className="text-[10.5px]">
@@ -218,6 +280,8 @@ export function InvoiceDocument({
                   {amount(totals.ttc)} FCFA
                 </td>
               </tr>
+              </>
+              )}
               <tr>
                 <td className="px-2.5 py-[7px] text-right tracking-wide uppercase" style={{ color: accentColor }}>Déjà payé</td>
                 <td className="px-2.5 py-[7px] text-right whitespace-nowrap" style={{ borderBottom: `2px solid ${accentColor}` }}>

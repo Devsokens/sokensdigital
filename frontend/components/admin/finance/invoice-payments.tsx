@@ -82,7 +82,7 @@ export function InvoicePayments({ invoice, onChanged }: { invoice: Invoice; onCh
 
   // Tous les versements portent le même cumul côté serveur ; à défaut (aucun
   // versement encore saisi) la totalité reste due.
-  const remaining = payments.length > 0 ? payments[0].remaining : invoice.amount_ttc;
+  const remaining = payments.length > 0 ? payments[0].remaining : (invoice.net_to_pay ?? invoice.amount_ttc);
   const totalPaid = payments.length > 0 ? payments[0].total_paid : "0";
   const settled = Number(remaining) <= 0;
 
@@ -92,7 +92,7 @@ export function InvoicePayments({ invoice, onChanged }: { invoice: Invoice; onCh
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <span className="text-neutral-500">
             Total facture{" "}
-            <span className="font-medium text-neutral-900">{formatFcfa(invoice.amount_ttc)}</span>
+            <span className="font-medium text-neutral-900">{formatFcfa(invoice.net_to_pay ?? invoice.amount_ttc)}</span>
           </span>
           <span className="text-neutral-500">
             Encaissé{" "}

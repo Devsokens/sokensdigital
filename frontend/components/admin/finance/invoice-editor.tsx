@@ -71,6 +71,9 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
     invoice?.css_rate !== undefined ? String(Math.round(Number(invoice.css_rate) * 1000) / 10) : "",
   );
   const [documentColor, setDocumentColor] = useState(invoice?.document_color ?? "#123f91");
+  // Client soumis à la retenue de TPS (sinon : net à payer = MTTC).
+  const [tpsSubject, setTpsSubject] = useState(invoice?.tps_subject ?? true);
+  const tpsRetenue = current?.tps_retenue ?? true;
   const [quoteId, setQuoteId] = useState<string | null>(invoice?.quote ?? null);
   const [pickedQuote, setPickedQuote] = useState("");
 
@@ -101,7 +104,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
   const vatRate = (Number(vatPercent) || 0) / 100;
   const cssRate = (Number(cssPercent) || 0) / 100;
   const paid = Number(current?.amount_paid ?? 0);
-  const totals = invoiceTotals(lines, Number(discount) || 0, vatRate, paid, cssRate, extraTaxes);
+  const totals = invoiceTotals(lines, Number(discount) || 0, vatRate, paid, cssRate, extraTaxes, { retenue: tpsRetenue, subject: tpsSubject });
   // Autres taxes proposées : celles des paramètres, plus celles déjà sur la facture.
   const extraChoices = [
     ...(context?.tax_rates?.extra_taxes ?? []).map(({ name, percent }) => ({ name, percent })),
@@ -121,9 +124,11 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
       css_rate: cssRate,
       extra_taxes: extraTaxes,
       amount_paid: paid,
+      tps_retenue: tpsRetenue,
+      tps_subject: tpsSubject,
       quote_number: linkedQuoteNumber,
     }),
-    [current?.invoice_number, clientName, issueDate, lines, discount, discountReason, vatRate, cssRate, extraTaxes, paid, linkedQuoteNumber],
+    [current?.invoice_number, clientName, issueDate, dueDate, lines, discount, discountReason, vatRate, cssRate, extraTaxes, paid, tpsRetenue, tpsSubject, linkedQuoteNumber],
   );
 
   function confirmReplace() {
@@ -183,6 +188,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
       vat_rate: String(vatRate),
       css_rate: String(cssRate),
       extra_taxes: extraTaxes,
+      tps_subject: tpsSubject,
       document_color: documentColor,
       quote: quoteId,
     };
@@ -318,6 +324,17 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
                 <input type="number" inputMode="decimal" step="0.1" min={0} max={20} value={cssPercent} onChange={(e) => setCssPercent(e.target.value)} className={inputClass} />
               </label>
             </div>
+            {tpsRetenue && (
+              <label className="mt-3 flex items-start gap-2 text-sm text-neutral-800">
+                <input type="checkbox" checked={tpsSubject} onChange={(e) => setTpsSubject(e.target.checked)} className="mt-0.5" />
+                <span>
+                  Client soumis à la TPS : la TPS ({vatPercent || 0} % du MTTC) est retenue, déclarée et reversée par le client.
+                  <span className="block text-xs text-neutral-600">
+                    Net à payer : {new Intl.NumberFormat("fr-FR").format(Math.round(totals.net))} FCFA
+                  </span>
+                </span>
+              </label>
+            )}
 
             {extraChoices.length > 0 && (
               <div>

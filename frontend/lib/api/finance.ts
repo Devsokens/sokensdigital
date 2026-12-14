@@ -212,6 +212,8 @@ export interface InvoiceInput {
   vat_rate?: string;
   css_rate?: string;
   extra_taxes?: InvoiceExtraTax[];
+  /** Client soumis à la retenue de TPS. */
+  tps_subject?: boolean;
   lines?: InvoiceLine[];
   discount_amount?: string;
   discount_reason?: string;

@@ -163,6 +163,8 @@ export interface QuoteInput {
   expiry_date?: string | null;
   discount_amount?: string;
   document_color?: string;
+  /** Client soumis à la retenue de TPS. */
+  tps_subject?: boolean;
   lines: QuoteLineInput[];
 }
 

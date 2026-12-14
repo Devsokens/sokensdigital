@@ -49,7 +49,7 @@ export function InvoiceViewer({
       alive = false;
     };
   }, [currentId, current?.amount_ttc]);
-  const remaining = current ? Math.max(Number(current.amount_ttc) - Number(current.amount_paid), 0) : 0;
+  const remaining = current ? Math.max(Number(current.net_to_pay ?? current.amount_ttc) - Number(current.amount_paid), 0) : 0;
 
   return (
     <Dialog.Root open={!!invoice} onOpenChange={(next) => !next && onClose()}>
@@ -133,6 +133,8 @@ export function InvoiceViewer({
                             css_rate: current.css_rate !== undefined ? Number(current.css_rate) : 0.01,
                             extra_taxes: current.extra_taxes ?? [],
                             amount_paid: Number(current.amount_paid),
+              tps_retenue: current.tps_retenue ?? true,
+              tps_subject: current.tps_subject ?? true,
                             quote_number: current.quote_number,
                             due_date: current.due_date,
                           }}

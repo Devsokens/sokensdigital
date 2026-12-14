@@ -15,6 +15,8 @@ export type ContractKind = "PRESTATION" | "PARTENARIAT";
 
 export interface ServiceContractFields {
   contract_type: ContractKind;
+  /** Client soumis à la retenue de TPS (article 7). */
+  tps_subject?: boolean;
   client: string | null;
   quote: string | null;
   client_name: string;
@@ -102,6 +104,8 @@ export interface ContractEditorQuote {
   vat_rate?: string;
   css_rate?: string;
   extra_taxes?: { name: string; percent: string }[];
+  tps_retenue?: boolean;
+  tps_subject?: boolean;
   payment_terms: ContractScheduleTerm[];
   document_color: string;
 }

@@ -21,7 +21,8 @@ import { useAutoRefresh } from "@/lib/admin/auto-refresh";
 type StatusFilter = "TOUS" | "BROUILLON" | "VALIDEE";
 type PaymentFilter = "TOUS" | "A_PAYER" | "PAYEE";
 
-const due = (invoice: Invoice) => Math.max(Number(invoice.amount_ttc) - Number(invoice.amount_paid), 0);
+const net = (invoice: Invoice) => Number(invoice.net_to_pay ?? invoice.amount_ttc);
+const due = (invoice: Invoice) => Math.max(net(invoice) - Number(invoice.amount_paid), 0);
 const clientOf = (invoice: Invoice) => invoice.client_name || "Sans client";
 
 export function Invoices() {
@@ -200,7 +201,7 @@ export function Invoices() {
               <tr>
                 <th className="px-4 py-3 font-medium">N°</th>
                 <th className="px-4 py-3 font-medium">Client</th>
-                <th className="px-4 py-3 font-medium whitespace-nowrap">Montant TTC</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Net à payer</th>
                 <th className="px-4 py-3 font-medium whitespace-nowrap">Reste à payer</th>
                 <th className="px-4 py-3 font-medium">Statut</th>
                 <th className="w-12 px-4 py-3" />
@@ -215,7 +216,7 @@ export function Invoices() {
                     {invoice.quote_number && <span className="block text-xs text-neutral-400">{invoice.quote_number}</span>}
                   </td>
                   <td className="px-4 py-3 text-neutral-700" data-label="Client">{clientOf(invoice)}</td>
-                  <td className="px-4 py-3 whitespace-nowrap text-neutral-900" data-label="Montant TTC">{formatFcfa(invoice.amount_ttc)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-neutral-900" data-label="Net à payer">{formatFcfa(net(invoice))}</td>
                   <td className="px-4 py-3 whitespace-nowrap" data-label="Reste à payer">
                     <DueBadge invoice={invoice} />
                   </td>
@@ -255,7 +256,7 @@ export function Invoices() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {byClient.map(([client, list]) => {
-            const total = list.reduce((sum, i) => sum + Number(i.amount_ttc), 0);
+            const total = list.reduce((sum, i) => sum + net(i), 0);
             const remaining = list.reduce((sum, i) => sum + due(i), 0);
             return (
               <div key={client} className="flex flex-col rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
@@ -288,7 +289,7 @@ export function Invoices() {
                           </span>
                         </span>
                         <span className="shrink-0 text-right">
-                          <span className="block whitespace-nowrap">{formatFcfa(invoice.amount_ttc)}</span>
+                          <span className="block whitespace-nowrap">{formatFcfa(net(invoice))}</span>
                           <DueBadge invoice={invoice} small />
                         </span>
                       </button>

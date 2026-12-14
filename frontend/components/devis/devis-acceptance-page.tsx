@@ -128,10 +128,32 @@ export function DevisAcceptancePage({ token }: { token: string }) {
                       <span>Total HT</span>
                       <span>{formatFcfa(quote.total_ht)}</span>
                     </div>
-                    <div className="flex justify-between text-base font-semibold text-neutral-900">
-                      <span>Total TTC</span>
-                      <span>{formatFcfa(quote.total_ttc)}</span>
-                    </div>
+                    {quote.tps_retenue === false ? (
+                      <div className="flex justify-between text-base font-semibold text-neutral-900">
+                        <span>Total TTC</span>
+                        <span>{formatFcfa(quote.total_ttc)}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex justify-between text-neutral-500">
+                          <span>MTTC</span>
+                          <span>{formatFcfa(quote.total_ttc)}</span>
+                        </div>
+                        {Number(quote.tps_amount) > 0 && (
+                          <div className="flex justify-between text-neutral-500">
+                            <span>
+                              TPS {String(Math.round(Number(quote.vat_rate ?? 0) * 1000) / 10).replace(".", ",")} % retenue
+                              <span className="block text-[11px]">déclarée et reversée aux impôts par le client</span>
+                            </span>
+                            <span>− {formatFcfa(quote.tps_amount ?? "0")}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-base font-semibold text-neutral-900">
+                          <span>Net à payer</span>
+                          <span>{formatFcfa(quote.net_to_pay ?? quote.total_ttc)}</span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 

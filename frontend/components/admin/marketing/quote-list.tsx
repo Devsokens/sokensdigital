@@ -167,7 +167,7 @@ export function QuoteList({ basePath = "/admin/marketing/devis" }: { basePath?: 
               <th className="px-4 py-3 font-medium">N°</th>
               <th className="px-4 py-3 font-medium">Client</th>
               <th className="px-4 py-3 font-medium">Statut</th>
-              <th className="px-4 py-3 font-medium">Total TTC</th>
+              <th className="px-4 py-3 font-medium">Net à payer</th>
               <th className="px-4 py-3 font-medium">Dernière mise à jour</th>
               <th className="w-11 px-4 py-3" />
             </tr>
@@ -187,7 +187,7 @@ export function QuoteList({ basePath = "/admin/marketing/devis" }: { basePath?: 
                     {STATUS_LABELS[quote.status]}
                   </span>
                 </td>
-                <td className="px-4 py-3 font-mono text-neutral-900" data-label="Total TTC">{formatFcfa(quote.total_ttc)}</td>
+                <td className="px-4 py-3 font-mono text-neutral-900" data-label="Net à payer">{formatFcfa(quote.net_to_pay ?? quote.total_ttc)}</td>
                 <td className="px-4 py-3 text-neutral-500" data-label="Mis à jour">{formatDate(quote.updated_at)}</td>
                 <td className="px-4 py-3">
                   <Popover>

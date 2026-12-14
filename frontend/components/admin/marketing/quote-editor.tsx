@@ -16,7 +16,7 @@ import {
   type QuoteLineInput,
 } from "@/lib/api/marketing";
 import type { Quote, QuoteSettings, QuotePaymentTerm, Lead } from "@/lib/api/types";
-import { QuoteDocumentPages, QUOTE_PAGE_COUNT, quoteTaxes, type QuoteDocumentData } from "@/components/admin/marketing/quote-document-pages";
+import { QuoteDocumentPages, QUOTE_PAGE_COUNT, quoteBreakdown, quoteTaxes, type QuoteDocumentData } from "@/components/admin/marketing/quote-document-pages";
 import { DocumentPreviewCards } from "@/components/admin/marketing/document-preview-cards";
 import { DOCUMENT_COLOR_SWATCHES } from "@/components/admin/marketing/document-print-primitives";
 import { ClientLeadSelector, type SelectedClientEntity } from "@/components/admin/marketing/client-lead-selector";
@@ -51,6 +51,9 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
   const [expiryDate, setExpiryDate] = useState(quote?.expiry_date ?? "");
   const [discount, setDiscount] = useState(quote?.discount_amount ?? "0");
   const [documentColor, setDocumentColor] = useState(quote?.document_color ?? DOCUMENT_COLOR_SWATCHES[0]);
+  // Client soumis à la retenue de TPS ; ancien régime pour les devis déjà envoyés avant le changement.
+  const [tpsSubject, setTpsSubject] = useState(quote?.tps_subject ?? true);
+  const tpsRetenue = quote?.tps_retenue ?? true;
   const [lines, setLines] = useState<QuoteLineInput[]>(linesFromQuote(quote));
   const [terms, setTerms] = useState<QuotePaymentTerm[]>(quote?.payment_terms ?? []);
   const [settings, setSettings] = useState<QuoteSettings | null>(null);
@@ -108,12 +111,53 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
   const taxes = quoteTaxes(quote, settings);
   const taxRate = taxes.reduce((sum, t) => sum + t.rate, 0);
   const estimatedTtc = estimatedHt * (1 + taxRate);
+  const breakdown = quoteBreakdown(estimatedHt, taxes, { tps_retenue: tpsRetenue, tps_subject: tpsSubject });
+  const pctLabel = (rate: number) => String(Math.round(rate * 10000) / 100).replace(".", ",");
+
+  // Détail du montant à payer (TPS retenue à la source), comme le document.
+  const totalsSummary = (
+    <div className="rounded-lg bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-700">
+      {breakdown.retenue ? (
+        <>
+          <div>Prestation (MHT) : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
+          {breakdown.added.map((t) => (
+            <div key={t.name}>
+              {t.name} {pctLabel(t.rate)} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * t.rate)}</span>
+            </div>
+          ))}
+          <div>MTTC : <span className="font-medium text-neutral-900">{formatFcfa(breakdown.mttc)}</span></div>
+          {breakdown.tps > 0 && (
+            <div>
+              TPS {pctLabel(breakdown.tpsRate)} % : <span className="font-medium text-neutral-900">− {formatFcfa(breakdown.tps)}</span>
+              <span className="block text-xs text-neutral-600">retenue, déclarée et reversée aux impôts par le client</span>
+            </div>
+          )}
+          <div>Net à payer : <span className="font-semibold text-neutral-900">{formatFcfa(breakdown.net)}</span></div>
+          <label className="mt-2 flex items-start gap-2 text-neutral-800">
+            <input type="checkbox" checked={tpsSubject} onChange={(e) => setTpsSubject(e.target.checked)} className="mt-0.5" />
+            <span>Client soumis à la TPS (retenue à la source sur le MTTC)</span>
+          </label>
+        </>
+      ) : (
+        <>
+          <div>Total HT : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
+          {taxes.map((t) => (
+            <div key={t.name}>
+              {t.name} {pctLabel(t.rate)} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * t.rate)}</span>
+            </div>
+          ))}
+          <div>Montant du devis (TTC) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedTtc)}</span></div>
+        </>
+      )}
+    </div>
+  );
 
   // Prix de la grille = TTC ; les lignes du devis sont en HT.
   function addCatalogueOffer(offerId: string) {
     const offer = catalogue.find((o) => o.id === offerId);
     if (!offer) return;
-    const ht = Number(offer.price_ttc) / (1 + taxRate);
+    // Prix de la grille = MTTC (TPS retenue à part) : HT = MTTC / (1 + CSS…).
+    const ht = Number(offer.price_ttc) / (1 + breakdown.added.reduce((sum, t) => sum + t.rate, 0));
     const period = offer.kind === "MENSUEL" ? " (abonnement mensuel, réglé en une fois chaque mois)" : offer.kind === "ANNUEL" ? " (abonnement annuel)" : "";
     const line = { ...EMPTY_LINE, service_title: offer.name + period, description: offer.features, unit_price: ht.toFixed(2) };
     setLines((prev) => (prev.length === 1 && !prev[0].service_title.trim() ? [line] : [...prev, line]));
@@ -133,6 +177,7 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
       expiry_date: expiryDate || undefined,
       discount_amount: discount,
       document_color: documentColor,
+      tps_subject: tpsSubject,
       lines: lines.filter((l) => l.service_title.trim()),
     };
 
@@ -167,6 +212,11 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
     project_duration: projectDuration,
     issue_date: quote?.issue_date ?? "",
     discount_amount: discount,
+    vat_rate: quote?.vat_rate,
+    css_rate: quote?.css_rate,
+    extra_taxes: quote?.extra_taxes,
+    tps_retenue: tpsRetenue,
+    tps_subject: tpsSubject,
     payment_terms: terms.length > 0 ? terms : settings?.default_payment_terms ?? [],
     lines: lines.map((l, i) => ({
       id: String(i),
@@ -361,22 +411,7 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
                 <input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} className={inputClass} />
               </label>
 
-              <div className="rounded-lg bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-500">
-                {settings?.amount_basis === "HT" ? (
-                  <div>Montant du devis (HT) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
-                ) : (
-                  <>
-                    <div>Total HT : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
-                    {taxes.map((t) => (
-                      <div key={t.name}>
-                        {t.name} {Math.round(t.rate * 10000) / 100} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * t.rate)}</span>
-                      </div>
-                    ))}
-                    <div>Montant du devis (TTC) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedTtc)}</span></div>
-                  </>
-                )}
-                <div className="mt-1 text-xs text-neutral-400">Base choisie dans les paramètres des devis : {settings?.amount_basis === "HT" ? "HT" : "TTC"}.</div>
-              </div>
+              {totalsSummary}
             </div>
           )}
 
@@ -418,22 +453,7 @@ export function QuoteEditor({ quote, basePath = "/admin/marketing/devis" }: { qu
                 </div>
               </div>
 
-              <div className="rounded-lg bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-500">
-                {settings?.amount_basis === "HT" ? (
-                  <div>Montant du devis (HT) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
-                ) : (
-                  <>
-                    <div>Total HT : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt)}</span></div>
-                    {taxes.map((t) => (
-                      <div key={t.name}>
-                        {t.name} {Math.round(t.rate * 10000) / 100} % : <span className="font-medium text-neutral-900">{formatFcfa(estimatedHt * t.rate)}</span>
-                      </div>
-                    ))}
-                    <div>Montant du devis (TTC) : <span className="font-semibold text-neutral-900">{formatFcfa(estimatedTtc)}</span></div>
-                  </>
-                )}
-                <div className="mt-1 text-xs text-neutral-400">Base choisie dans les paramètres des devis : {settings?.amount_basis === "HT" ? "HT" : "TTC"}.</div>
-              </div>
+              {totalsSummary}
             </div>
           )}
 

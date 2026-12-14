@@ -119,9 +119,26 @@ export function typography(text: string) {
     .replaceAll(" %", " %");
 }
 
+/** Détail du montant à payer (même calcul que contract_document.price_breakdown) :
+ * Prestation (MHT), taxes ajoutées (CSS…), MTTC, TPS retenue à la source par le
+ * client (sur le MTTC) et net à payer. Montant saisi HT = MHT ; saisi TTC = MTTC. */
+export function contractPriceBreakdown(c: ServiceContractFields, settings: ContractDocumentSettings) {
+  const amount = Number(c.amount) || 0;
+  const toNum = (p: string) => Number(String(p).replace(",", ".")) || 0;
+  const taxes = settings.taxes ?? [];
+  const added = taxes.filter((t) => t.name.toUpperCase() !== "TPS").map((t) => ({ name: t.name, percent: toNum(t.percent) }));
+  let tpsPercent = toNum(taxes.find((t) => t.name.toUpperCase() === "TPS")?.percent ?? "0");
+  if (c.tps_subject === false) tpsPercent = 0;
+  const rate = added.reduce((sum, t) => sum + t.percent, 0) / 100;
+  const mht = c.amount_basis !== "TTC" ? amount : amount / (1 + rate);
+  const lines = added.map((t) => ({ ...t, amount: (mht * t.percent) / 100 }));
+  const mttc = mht + lines.reduce((sum, l) => sum + l.amount, 0);
+  const tps = (mttc * tpsPercent) / 100;
+  return { mht, lines, mttc, tpsPercent, tps, net: mttc - tps };
+}
+
 export function contractBlocks(c: ServiceContractFields, settings: ContractDocumentSettings): ContractBlock[] {
   const city = settings.city || "Libreville";
-  const ht = c.amount_basis !== "TTC";
   const amount = Number(c.amount) || 0;
   const schedule = (c.payment_schedule ?? []).filter((t) => t && typeof t === "object");
 
@@ -184,8 +201,9 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
     { t: "li", text: "Procéder à la réception des livrables et payer le prix dans les conditions de l’article 7." },
   );
 
-  const price = amount > 0 ? `${fcfa(amount)} (${amountInWords(amount)}) francs CFA (FCFA)` : "[montant en chiffres et en lettres] francs CFA (FCFA)";
-  const basis = ht ? "hors taxes" : "toutes taxes comprises";
+  const detail = contractPriceBreakdown(c, settings);
+  const net = detail.net;
+  const price = amount > 0 ? `${fcfa(net)} (${amountInWords(net)}) francs CFA (FCFA)` : "[montant en chiffres et en lettres] francs CFA (FCFA)";
   const firstDays = c.first_payment_days || 30;
   let scheduleText: string;
   if (schedule.length) {
@@ -206,17 +224,29 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
   // 7.3 : chaque taxe nommée avec son taux (« la TPS de 9,5 %, la CSS de 1 % »).
   const taxItems = (settings.taxes ?? []).map((t) => `la ${t.name} de ${num(String(t.percent).replace(",", "."))} %`);
   const invoiceTaxes = taxItems.length ? `${taxItems.join(", ")}, ` : "";
-  // Taxes de la liste des paramètres des documents (TPS, CSS, autres).
-  const taxNames = (settings.taxes ?? []).map((t) => `${t.name} ${num(String(t.percent).replace(",", "."))} %`).join(", ");
-  const taxes = !taxNames
-    ? "Les montants s’entendent hors taxes ; aucune taxe ne s’y ajoute à la date du présent contrat."
-    : ht
-      ? `Les montants s’entendent hors taxes, les taxes en vigueur (${taxNames}, calculées sur le montant hors taxes) s’ajoutant au prix.`
-      : `Les montants s’entendent toutes taxes comprises (${taxNames} incluses).`;
+  const addedNames = detail.lines.map((l) => `${l.name} ${num(l.percent)} %`).join(", ");
+  const taxes = !addedNames
+    ? "Aucune taxe ne s’ajoute au montant hors taxes à la date du présent contrat."
+    : `Les taxes en vigueur (${addedNames}, calculées sur le montant hors taxes) s’ajoutent au montant hors taxes pour former le montant toutes taxes comprises (MTTC).`;
+  const tpsPct = num(detail.tpsPercent);
   b.push(
     { t: "article", text: "Article 7 – Prix et modalités de paiement" },
-    { t: "p", text: `**7.1 Prix.** En contrepartie des prestations, le Client verse au Prestataire la somme de ${price} ${basis}, selon l’échéancier de l’article 7.3, détaillé en Annexe 2.` },
-    { t: "p", text: `**7.2 Taxes.** ${taxes} Chaque Partie supporte les impôts et taxes qui lui incombent selon la législation fiscale gabonaise. Si le Client est tenu d’opérer une retenue à la source, il la déduit du paiement et en remet justificatif au Prestataire.` },
+    { t: "p", text: `**7.1 Prix.** En contrepartie des prestations, le Client verse au Prestataire le net à payer, soit la somme de ${price}, selon l’échéancier de l’article 7.3, détaillé en Annexe 2. Détail du montant à payer :` },
+  );
+  if (amount > 0) {
+    b.push({ t: "li", text: `Prestation (MHT) : ${fcfa(detail.mht)} FCFA ;` });
+    for (const l of detail.lines) b.push({ t: "li", text: `${l.name} ${num(l.percent)} % : ${fcfa(l.amount)} FCFA ;` });
+    b.push({ t: "li", text: `MTTC : ${fcfa(detail.mttc)} FCFA ;` });
+    if (detail.tps) b.push({ t: "li", text: `TPS ${tpsPct} % : ${fcfa(detail.tps)} FCFA, retenue, déclarée et reversée aux impôts par le Client ;` });
+    b.push({ t: "li", text: `**Net à payer : ${fcfa(net)} FCFA.**` });
+  }
+  const tpsClause = detail.tpsPercent
+    ? ` Dans le cas d’espèce, le Client est tenu de procéder à une retenue du montant de ${amount > 0 ? `${fcfa(detail.tps)} FCFA` : "[montant]"} correspondant à la TPS de ${tpsPct} %, ` +
+      "de la déclarer et de la reverser aux impôts. L’attestation de déclaration et de versement de la TPS est attendue par le Prestataire. " +
+      "À défaut, le Client s’expose à des sanctions fiscales."
+    : "";
+  b.push(
+    { t: "p", text: `**7.2 Taxes.** ${taxes} Chaque Partie supporte les impôts et taxes qui lui incombent selon la législation fiscale gabonaise.${tpsClause}` },
     { t: "p", text: `**7.3 Facturation et paiement.** Le Prestataire émet une facture mentionnant son identité, son NIF et son numéro RCCM, la désignation des prestations, le montant hors taxes, ${invoiceTaxes}et le montant total. ${scheduleText}` },
     { t: "p", text: `**7.4 Retard de paiement.** Tout retard de paiement entraîne de plein droit, après mise en demeure restée sans effet pendant 8 jours, des pénalités de retard au taux de ${num(c.late_penalty_rate || 2)} % par mois, sans préjudice de tous autres droits du Prestataire.` },
   );
@@ -288,10 +318,11 @@ export function contractBlocks(c: ServiceContractFields, settings: ContractDocum
       rows: schedule.map((t) => ({
         label: (t.label ?? "").trim(),
         percentage: `${num(t.percentage)} %`,
-        amount: `${fcfa((amount * (Number(t.percentage) || 0)) / 100)} FCFA`,
+        amount: `${fcfa((net * (Number(t.percentage) || 0)) / 100)} FCFA`,
       })),
       total_percentage: `${num(share)} %`,
-      total: `${fcfa((amount * share) / 100)} FCFA ${ht ? "HT" : "TTC"}`,
+      // Échéances calculées sur le net à payer (ce que le Client verse).
+      total: `${fcfa((net * share) / 100)} FCFA (net à payer)`,
     });
   }
   const pricing = textBlocks(c.annex_pricing);

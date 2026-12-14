@@ -62,6 +62,7 @@ export const EMPTY_CONTRACT: ServiceContractFields = {
   renewal_notice_days: 30,
   amount: "0",
   amount_basis: "HT",
+  tps_subject: true,
   payment_schedule: [
     { label: "À la signature du contrat et réception de la facture", percentage: 20 },
     { label: "Au lancement des travaux", percentage: 30 },
@@ -183,8 +184,9 @@ export function ContractEditor({ contract, initialType = "PRESTATION" }: { contr
       client_email: quote.client_email || form.client_email,
       services_description: titles.length ? titles.map((t) => `- ${t}`).join("\n") : quote.subject,
       annex_specifications: annex.join("\n\n"),
-      amount: String(Math.round(ttc ? total * (1 + Number(quote.vat_rate ?? 0.18) + Number(quote.css_rate ?? 0.01) + (quote.extra_taxes ?? []).reduce((sum, t) => sum + (Number(t.percent) || 0) / 100, 0)) : total)),
+      amount: String(Math.round(ttc ? total * (1 + (quote.tps_retenue === false ? Number(quote.vat_rate ?? 0.18) : 0) + Number(quote.css_rate ?? 0.01) + (quote.extra_taxes ?? []).reduce((sum, t) => sum + (Number(t.percent) || 0) / 100, 0)) : total)),
       amount_basis: ttc ? "TTC" : "HT",
+      tps_subject: quote.tps_subject ?? form.tps_subject,
       payment_schedule: quote.payment_terms.length ? quote.payment_terms : form.payment_schedule,
       duration: quote.project_duration || form.duration,
     });
@@ -496,6 +498,10 @@ export function ContractEditor({ contract, initialType = "PRESTATION" }: { contr
                     <option value="TTC">TTC</option>
                   </select>
                 </Field>
+                <label className="col-span-full flex items-start gap-2 text-sm text-neutral-800">
+                  <input type="checkbox" checked={form.tps_subject ?? true} onChange={(e) => set({ tps_subject: e.target.checked })} className="mt-0.5" />
+                  <span>Client soumis à la TPS : retenue à la source sur le MTTC, le contrat présente le net à payer (articles 7.1 et 7.2).</span>
+                </label>
               </div>
               <div>
                 <div className="mb-1.5 flex items-center justify-between">

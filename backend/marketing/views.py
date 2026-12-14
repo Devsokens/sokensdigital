@@ -1565,6 +1565,8 @@ class ServiceContractViewSet(viewsets.ModelViewSet):
                 'vat_rate': str(quote.vat_rate),
                 'css_rate': str(quote.css_rate),
                 'extra_taxes': quote.extra_taxes or [],
+                'tps_retenue': quote.tps_retenue,
+                'tps_subject': quote.tps_subject,
                 'payment_terms': quote.payment_terms or [],
                 'document_color': quote.document_color,
             })

@@ -9,7 +9,7 @@ import type { DocumentTax, QuotePaymentTerm, QuoteSettings } from "@/lib/api/typ
  * fetched, saved quote. */
 const pct = (rate: number) => String(Math.round(rate * 1000) / 10).replace(".", ",");
 
-export interface QuoteDocumentData {
+export interface QuoteDocumentData extends QuoteTaxSource {
   quote_number: string;
   client_name: string;
   intro_message: string;
@@ -47,7 +47,26 @@ export interface QuoteDocumentSettings {
 export const QUOTE_PAGE_COUNT = 3;
 
 /** Champs de taxes d'un devis enregistré (absents sur un brouillon non créé). */
-export type QuoteTaxSource = { vat_rate?: string; css_rate?: string; extra_taxes?: DocumentTax[] };
+export type QuoteTaxSource = {
+  vat_rate?: string;
+  css_rate?: string;
+  extra_taxes?: DocumentTax[];
+  /** TPS retenue à la source par le client (régime en vigueur, par défaut). */
+  tps_retenue?: boolean;
+  /** Client soumis à la retenue de TPS. */
+  tps_subject?: boolean;
+};
+
+/** Détail du montant à payer d'un devis, comme le PDF (marketing/quote_pdf.py) :
+ * MHT, taxes ajoutées (CSS…), MTTC, TPS retenue sur le MTTC, net à payer. */
+export function quoteBreakdown(total: number, taxes: { name: string; rate: number }[], source?: QuoteTaxSource | null) {
+  const retenue = source?.tps_retenue ?? true;
+  const added = retenue ? taxes.filter((t) => t.name.toUpperCase() !== "TPS") : taxes;
+  const tpsRate = retenue && (source?.tps_subject ?? true) ? (taxes.find((t) => t.name.toUpperCase() === "TPS")?.rate ?? 0) : 0;
+  const mttc = total * (1 + added.reduce((sum, t) => sum + t.rate, 0));
+  const tps = mttc * tpsRate;
+  return { retenue, added, tpsRate, mttc, tps, net: mttc - tps };
+}
 
 /** Taxes d'un devis : celles figées à sa création (TPS, CSS, autres), ou,
  * pour un devis pas encore enregistré, la liste des paramètres.
@@ -89,6 +108,7 @@ export function QuoteDocumentPages({
   // Taxes du devis (figées à sa création), sinon la liste des paramètres.
   const taxes = quoteTaxes(quote as QuoteTaxSource, settings);
   const taxRate = taxes.reduce((sum, t) => sum + t.rate, 0);
+  const breakdown = quoteBreakdown(total, taxes, quote as QuoteTaxSource);
   const terms = quote.payment_terms.length > 0 ? quote.payment_terms : settings.default_payment_terms;
   const clientLabel = quote.client_name || "Client";
 
@@ -198,7 +218,29 @@ export function QuoteDocumentPages({
               className="shrink-0 rounded-lg px-6 py-3 text-right"
               style={{ background: accentColor, ...printColorAdjust }}
             >
-              {settings.amount_basis === "HT" ? (
+              {breakdown.retenue ? (
+                <table className="ml-auto text-xs text-white/85">
+                  <tbody>
+                    <tr><td className="pr-4 text-left">Prestation (MHT)</td><td>{formatFCFA(total)}</td></tr>
+                    {breakdown.added.map((t) => (
+                      <tr key={t.name}><td className="pr-4 text-left">{t.name} {pct(t.rate)} %</td><td>{formatFCFA(total * t.rate)}</td></tr>
+                    ))}
+                    <tr><td className="pr-4 text-left">MTTC</td><td>{formatFCFA(breakdown.mttc)}</td></tr>
+                    {breakdown.tps > 0 && (
+                      <tr>
+                        <td className="pr-4 text-left">
+                          TPS {pct(breakdown.tpsRate)} %
+                          <span className="block text-[9px] text-white/75">retenue, déclarée et reversée aux impôts par le client</span>
+                        </td>
+                        <td className="align-top">− {formatFCFA(breakdown.tps)}</td>
+                      </tr>
+                    )}
+                    <tr>
+                      <td colSpan={2} className="pt-1 text-lg font-bold text-white">Net à payer : {formatFCFA(breakdown.net)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              ) : settings.amount_basis === "HT" ? (
                 <p className="text-lg font-bold text-white">Total HT : {formatFCFA(total)}</p>
               ) : (
                 <>
