@@ -369,9 +369,7 @@ function BanquePanel() {
     const label = `${entry.reference} — ${entry.type === "ENTREE" ? "+" : "−"}${formatFcfa(entry.amount)} du ${entry.date}`;
     if (!window.confirm(`Supprimer le mouvement bancaire ${label} ?`)) return;
     const warning = entry.reconciled_at
-      ? "Ce mouvement est RAPPROCHÉ : son écriture de banque restera au Grand Livre et devra être contrepassée à la main.
-
-"
+      ? "Ce mouvement est RAPPROCHÉ : son écriture de banque restera au Grand Livre et devra être contrepassée à la main. "
       : "";
     if (!window.confirm(`${warning}Deuxième confirmation : la suppression est définitive (une trace reste dans le journal d'audit). Continuer ?`)) return;
     const typed = window.prompt("Dernière confirmation : saisissez SUPPRIMER pour supprimer définitivement ce mouvement.");
