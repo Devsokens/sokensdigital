@@ -1,3 +1,4 @@
+from urllib.parse import urlparse
 from decimal import Decimal
 from rest_framework import serializers
 
@@ -437,6 +438,12 @@ def clean_communication(value):
             if not isinstance(items, list):
                 raise serializers.ValidationError({key: 'Liste attendue.'})
             cleaned[key] = [str(item)[:500] for item in items if str(item).strip()][:50]
+    # Publications « réseau | lien | légende » : lien http(s) uniquement.
+    for i, line in enumerate(cleaned.get('posts', [])):
+        parts = line.split('|')
+        url = parts[1].strip() if len(parts) > 1 else ''
+        if url and urlparse(url).scheme not in ('http', 'https'):
+            raise serializers.ValidationError({'posts': f'Ligne {i + 1} : lien invalide (http ou https attendu).'})
     return cleaned
 
 

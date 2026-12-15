@@ -204,6 +204,37 @@ class BankEntryViewSetTests(TreasuryTestBase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def _bank_entry(self, reference='VIR-DEL'):
+        return BankEntry.objects.create(
+            type=BankEntry.Type.ENTREE, source=BankEntry.Source.CLIENT_VIREMENT,
+            amount=Decimal('1000'), date='2026-08-15', reference=reference, created_by=self.cfo,
+        )
+
+    def test_only_super_admin_can_delete_bank_entry(self):
+        entry = self._bank_entry()
+        response = self.client_cfo.delete(f'/api/v1/treasury/bank-entries/{entry.id}/?confirm=SUPPRIMER')
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(BankEntry.objects.filter(id=entry.id).exists())
+
+    def test_delete_requires_typed_confirmation(self):
+        entry = self._bank_entry()
+        response = self.client_admin.delete(f'/api/v1/treasury/bank-entries/{entry.id}/')
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(BankEntry.objects.filter(id=entry.id).exists())
+
+    def test_super_admin_deletes_bank_entry_with_audit(self):
+        from core.models import AuditLog
+        from django.utils import timezone
+        entry = self._bank_entry()
+        entry.reconciled_at = timezone.now()
+        entry.save()
+        response = self.client_admin.delete(f'/api/v1/treasury/bank-entries/{entry.id}/?confirm=SUPPRIMER')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(BankEntry.objects.filter(id=entry.id).exists())
+        log = AuditLog.objects.get(action='MOUVEMENT_BANCAIRE_SUPPRIME', entity_id=str(entry.id))
+        self.assertEqual(log.user, self.super_admin)
+        self.assertEqual(log.details['reference'], 'VIR-DEL')
+
 
 class CapitalContributionViewSetTests(TreasuryTestBase):
     def test_full_validation_chain(self):

@@ -362,6 +362,13 @@ class ShowcaseProjectViewSetTests(APITestCase):
         self.assertEqual(public.data['project_kind'], 'COMMUNICATION')
         self.assertEqual(public.data['communication']['networks'], ['Facebook', 'Instagram'])
 
+    def test_communication_post_link_must_be_http(self):
+        response = self.client_marketing.post(
+            '/api/v1/marketing/cms/showcase-projects/',
+            {**self.payload, 'communication': {'posts': ['Instagram | javascript:alert(1) | x']}}, format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_communication_must_be_an_object(self):
         response = self.client_marketing.post(
             '/api/v1/marketing/cms/showcase-projects/', {**self.payload, 'communication': ['x']}, format='json',

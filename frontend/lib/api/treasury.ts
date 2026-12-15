@@ -118,6 +118,12 @@ export function reconcileBankEntry(id: string) {
   return apiFetch<BankEntry>(`/api/v1/treasury/bank-entries/${id}/reconcile/`, { method: "POST" });
 }
 
+/** Suppression (Super-Administrateur uniquement) : `confirm=SUPPRIMER`
+ * exigé par le serveur, saisi à la 3e confirmation de l'écran. */
+export function deleteBankEntry(id: string) {
+  return apiFetch<{ detail?: string } | undefined>(`/api/v1/treasury/bank-entries/${id}/?confirm=SUPPRIMER`, { method: "DELETE" });
+}
+
 export function listCapitalContributions() {
   return apiFetch<Paginated<CapitalContribution>>("/api/v1/treasury/capital-contributions/");
 }

@@ -191,10 +191,41 @@ class BankEntryViewSet(viewsets.ModelViewSet):
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        blocked = self._reject_if_reconciled(self.get_object())
-        if blocked:
-            return blocked
-        return super().destroy(request, *args, **kwargs)
+        """Suppression réservée au Super-Administrateur, avec confirmation
+        explicite (`?confirm=SUPPRIMER`, saisie à la 3e confirmation de
+        l'écran). Un mouvement rapproché peut être supprimé : son écriture
+        de banque reste au Grand Livre et doit être contrepassée à la main
+        (aucun lien direct mouvement ↔ écriture). Trace complète dans le
+        journal d'audit."""
+        if not has_role(request.user, ROLE_SUPER_ADMIN):
+            return Response(
+                {'detail': 'Seul le Super-Administrateur peut supprimer un mouvement bancaire.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if request.query_params.get('confirm') != 'SUPPRIMER':
+            return Response(
+                {'detail': 'Confirmation manquante : saisissez SUPPRIMER pour confirmer.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        entry = self.get_object()
+        from core.models import AuditLog
+        AuditLog.objects.log_action(
+            request.user, 'MOUVEMENT_BANCAIRE_SUPPRIME', 'BankEntry', entry.id,
+            details={
+                'type': entry.type, 'source': entry.source, 'amount': str(entry.amount),
+                'date': str(entry.date), 'reference': entry.reference, 'description': entry.description,
+                'reconciled': entry.reconciled_at is not None,
+            },
+            ip_address=request.META.get('REMOTE_ADDR'),
+        )
+        reconciled = entry.reconciled_at is not None
+        entry.delete()
+        if reconciled:
+            return Response(
+                {'detail': "Mouvement supprimé. Il était rapproché : contrepassez son écriture de banque au Grand Livre."},
+                status=status.HTTP_200_OK,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
     def reconcile(self, request, pk=None):

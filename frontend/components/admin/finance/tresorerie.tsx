@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Download } from "lucide-react";
+import { Loader2, Plus, Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTrigger, SheetContent, SheetClose } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTab, TabsIndicator, TabsPanel } from "@/components/ui/tabs";
@@ -12,7 +12,7 @@ import { profileRoles } from "@/lib/firebase/types";
 import {
   listCashEntries, createCashEntry, reconcileCashEntry,
   downloadCashVoucherPdf, downloadMonthlyCashStatement,
-  listBankEntries, createBankEntry, reconcileBankEntry,
+  listBankEntries, createBankEntry, reconcileBankEntry, deleteBankEntry,
   listCapitalContributions, createCapitalContribution, validateCapitalContribution,
   submitCapitalContributionForLegalRegistration, postCapitalContributionJournalEntry,
   getCapitalLiquidity, type CapitalLiquidity,
@@ -336,6 +336,7 @@ const BANK_SOURCE_LABELS: Record<BankEntrySource, string> = {
 function BanquePanel() {
   const { profile } = useAuth();
   const canManage = profileRoles(profile).some((r) => CAN_MANAGE_BANQUE_CAPITAL.includes(r));
+  const isSuperAdmin = profileRoles(profile).includes("SUPER_ADMIN");
   const [entries, setEntries] = useState<BankEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -358,6 +359,33 @@ function BanquePanel() {
     try {
       await reconcileBankEntry(id);
       await load();
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  /** Triple confirmation : deux validations puis la saisie de SUPPRIMER. */
+  async function handleDelete(entry: BankEntry) {
+    const label = `${entry.reference} — ${entry.type === "ENTREE" ? "+" : "−"}${formatFcfa(entry.amount)} du ${entry.date}`;
+    if (!window.confirm(`Supprimer le mouvement bancaire ${label} ?`)) return;
+    const warning = entry.reconciled_at
+      ? "Ce mouvement est RAPPROCHÉ : son écriture de banque restera au Grand Livre et devra être contrepassée à la main.
+
+"
+      : "";
+    if (!window.confirm(`${warning}Deuxième confirmation : la suppression est définitive (une trace reste dans le journal d'audit). Continuer ?`)) return;
+    const typed = window.prompt("Dernière confirmation : saisissez SUPPRIMER pour supprimer définitivement ce mouvement.");
+    if (typed?.trim() !== "SUPPRIMER") {
+      if (typed !== null) window.alert("Saisie incorrecte : rien n'a été supprimé.");
+      return;
+    }
+    setActingId(entry.id);
+    try {
+      const res = await deleteBankEntry(entry.id);
+      if (res?.detail) window.alert(res.detail);
+      await load();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Suppression impossible.");
     } finally {
       setActingId(null);
     }
@@ -413,15 +441,29 @@ function BanquePanel() {
                   )}
                 </td>
                 <td className="px-4 py-3" data-label="Action">
-                  {!entry.reconciled_at && (
-                    <button
-                      disabled={actingId === entry.id}
-                      onClick={() => handleReconcile(entry.id)}
-                      className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary disabled:opacity-40"
-                    >
-                      Rapprocher
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!entry.reconciled_at && (
+                      <button
+                        disabled={actingId === entry.id}
+                        onClick={() => handleReconcile(entry.id)}
+                        className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary disabled:opacity-40"
+                      >
+                        Rapprocher
+                      </button>
+                    )}
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={actingId === entry.id}
+                        onClick={() => handleDelete(entry)}
+                        aria-label={`Supprimer le mouvement ${entry.reference}`}
+                        title="Supprimer (Super-Admin)"
+                        className="rounded-full p-1.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

@@ -54,7 +54,11 @@ export function ProjectCommunication({ project, editing = false }: { project: Pr
   const objectives = c.objectives ?? [];
   const contentTypes = c.content_types ?? [];
   const deliverables = (c.deliverables ?? []).map((l) => splitLine(l, 2)).filter(([v]) => v);
-  const posts = (c.posts ?? []).map((l) => splitLine(l, 3)).filter(([, url, caption]) => url || caption);
+  // Liens http(s) uniquement (pas de « javascript: » ni autre schéma).
+  const posts = (c.posts ?? [])
+    .map((l) => splitLine(l, 3))
+    .map(([network, url, caption]) => [network, /^https?:\/\//i.test(url) ? url : "", caption])
+    .filter(([, url, caption]) => url || caption);
   const show = (has: boolean) => has || editing;
 
   return (
