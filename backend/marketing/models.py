@@ -798,6 +798,16 @@ class ShowcaseProject(LoggedModel):
     summary = models.TextField(blank=True)
     challenge_summary = models.TextField(blank=True)
     solution_summary = models.TextField(blank=True)
+    # Type de projet : réalisation web / logicielle (par défaut) ou mission de
+    # communication digitale, dont la fiche publique a ses propres rubriques.
+    KIND_WEB = 'WEB'
+    KIND_COMMUNICATION = 'COMMUNICATION'
+    KIND_CHOICES = [(KIND_WEB, 'Web et logiciel'), (KIND_COMMUNICATION, 'Communication digitale')]
+    project_kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_WEB)
+    # Détails propres à la communication digitale (voir COMMUNICATION_KEYS) :
+    # réseaux gérés, formule, objectifs, cible, ligne éditoriale, livrables
+    # (« valeur | libellé »), publications phares (« réseau | lien | légende »).
+    communication = models.JSONField(default=dict, blank=True)
 
     class Meta(LoggedModel.Meta):
         ordering = ['order', '-created_at']

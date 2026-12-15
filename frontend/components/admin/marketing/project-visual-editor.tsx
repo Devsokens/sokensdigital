@@ -63,6 +63,9 @@ export function ProjectVisualEditor({ project: initial, allProjects, onBack, onC
       else images.splice(index, 1);
       return patch({ images });
     }
+    if (key.startsWith("comm.")) {
+      return patch({ communication: { ...(project.communication ?? {}), [key.slice(5)]: value } });
+    }
     if (key === "stats") {
       const stats = (value as string[]).map((line) => {
         const [first, ...rest] = line.split("|");
@@ -113,6 +116,13 @@ export function ProjectVisualEditor({ project: initial, allProjects, onBack, onC
           </button>
           <div className="flex flex-wrap items-center gap-4 text-sm text-neutral-700">
             <label className="flex items-center gap-1.5">
+              Type
+              <select value={project.project_kind ?? "WEB"} onChange={(e) => patch({ project_kind: e.target.value as "WEB" | "COMMUNICATION" }, "Type de projet mis à jour").catch(() => {})} className="rounded-md border border-neutral-200 bg-white px-2 py-1">
+                <option value="WEB">Web et logiciel</option>
+                <option value="COMMUNICATION">Communication digitale</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={project.is_active ?? true} onChange={(e) => patch({ is_active: e.target.checked }).catch(() => {})} /> Visible sur le site
             </label>
             <label className="flex items-center gap-1.5">
@@ -130,7 +140,7 @@ export function ProjectVisualEditor({ project: initial, allProjects, onBack, onC
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3">
-          <span className="mr-1 text-xs font-semibold text-neutral-500">Captures d&apos;écran</span>
+          <span className="mr-1 text-xs font-semibold text-neutral-500">{project.project_kind === "COMMUNICATION" ? "Visuels" : "Captures d’écran"}</span>
           {project.images.map((url, i) => (
             <div key={url + i} className="group relative h-14 w-24 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-900">
               {/* eslint-disable-next-line @next/next/no-img-element */}

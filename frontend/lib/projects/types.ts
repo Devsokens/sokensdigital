@@ -2,7 +2,12 @@ import type { SceneVariant } from "@/components/projects/mockup-scenes";
 
 export type ProjectStat = { value: string; label: string };
 
+export type ProjectCommunication = import("@/lib/api/types").ShowcaseCommunication;
+
 export type Project = {
+  /** "COMMUNICATION" : mission de communication digitale (rubriques propres). */
+  kind?: "WEB" | "COMMUNICATION";
+  communication?: ProjectCommunication;
   slug: string;
   category: string;
   sector: string;

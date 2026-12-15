@@ -416,6 +416,30 @@ class BlogCommentCreateSerializer(serializers.Serializer):
         return value
 
 
+COMMUNICATION_TEXT_KEYS = ('formula', 'target', 'editorial_line', 'frequency')
+COMMUNICATION_LIST_KEYS = ('networks', 'objectives', 'deliverables', 'posts', 'content_types')
+
+
+def clean_communication(value):
+    """Détails de communication digitale : clés connues uniquement, textes et
+    listes de textes (bornés) — le reste est ignoré."""
+    if value in (None, ''):
+        return {}
+    if not isinstance(value, dict):
+        raise serializers.ValidationError('Format invalide.')
+    cleaned = {}
+    for key in COMMUNICATION_TEXT_KEYS:
+        if key in value:
+            cleaned[key] = str(value[key] or '')[:2000]
+    for key in COMMUNICATION_LIST_KEYS:
+        if key in value:
+            items = value[key] or []
+            if not isinstance(items, list):
+                raise serializers.ValidationError({key: 'Liste attendue.'})
+            cleaned[key] = [str(item)[:500] for item in items if str(item).strip()][:50]
+    return cleaned
+
+
 class ShowcaseProjectSerializer(serializers.ModelSerializer):
     """Admin shape — Responsable Marketing & Communication/Super-Admin. `slug` is
     read-only-on-write-but-editable-if-blank: auto-derived from `title` the
@@ -428,8 +452,12 @@ class ShowcaseProjectSerializer(serializers.ModelSerializer):
             'order', 'is_active', 'status_tag', 'tag', 'title', 'description', 'visual_icon',
             'project_url', 'video_src', 'images', 'scene_variants', 'client', 'technologies',
             'timeline', 'lead_name', 'lead_role', 'challenge', 'stats', 'solution',
-            'solution_points', 'summary', 'challenge_summary', 'solution_summary', 'created_at',
+            'solution_points', 'summary', 'challenge_summary', 'solution_summary',
+            'project_kind', 'communication', 'created_at',
         ]
+
+    def validate_communication(self, value):
+        return clean_communication(value)
 
 
 class ShowcaseProjectPublicSerializer(serializers.ModelSerializer):
@@ -443,6 +471,7 @@ class ShowcaseProjectPublicSerializer(serializers.ModelSerializer):
             'description', 'visual_icon', 'project_url', 'video_src', 'images', 'scene_variants',
             'client', 'technologies', 'timeline', 'lead_name', 'lead_role', 'challenge', 'stats',
             'solution', 'solution_points', 'summary', 'challenge_summary', 'solution_summary',
+            'project_kind', 'communication',
         ]
 
 

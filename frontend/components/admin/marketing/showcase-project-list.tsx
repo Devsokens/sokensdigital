@@ -140,7 +140,7 @@ export function ShowcaseProjectList() {
               <div className="p-4">
                 <span className="text-xs text-muted-foreground">{project.client}</span>
                 <h3 className="mt-1 text-base font-semibold text-foreground">{project.title}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">{[project.sector, project.type, project.timeline].filter(Boolean).join(" · ")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{[project.project_kind === "COMMUNICATION" ? "Communication digitale" : null, project.sector, project.type, project.timeline].filter(Boolean).join(" · ")}</p>
                 <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
                   <button type="button" onClick={() => openProject(project.id)} className="text-xs font-medium text-primary hover:underline">
                     Modifier
@@ -210,6 +210,7 @@ function NewProjectForm({ onCreated }: { onCreated: (project: ShowcaseProject) =
   const [title, setTitle] = useState("");
   const [sector, setSector] = useState("");
   const [type, setType] = useState("");
+  const [kind, setKind] = useState<"WEB" | "COMMUNICATION">("WEB");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -218,7 +219,7 @@ function NewProjectForm({ onCreated }: { onCreated: (project: ShowcaseProject) =
     setSaving(true);
     setError(null);
     try {
-      const project = await createShowcaseProject({ title: title.trim(), sector: sector.trim(), type: type.trim(), category: sector.trim(), is_active: false });
+      const project = await createShowcaseProject({ title: title.trim(), sector: sector.trim(), type: type.trim(), category: sector.trim(), is_active: false, project_kind: kind });
       onCreated(project);
     } catch (err) {
       setError(err instanceof ApiError ? "Vérifiez les champs : ce titre existe peut-être déjà." : "Impossible de créer le projet.");
@@ -232,6 +233,13 @@ function NewProjectForm({ onCreated }: { onCreated: (project: ShowcaseProject) =
     <form onSubmit={submit} className="space-y-4">
       <p className="text-sm text-neutral-500">Le projet est créé masqué : complétez sa page (textes, captures…) puis cochez « Visible sur le site ».</p>
       <label className="block text-xs font-semibold text-neutral-600">
+        Type de projet
+        <select value={kind} onChange={(e) => setKind(e.target.value as "WEB" | "COMMUNICATION")} className={field}>
+          <option value="WEB">Web et logiciel</option>
+          <option value="COMMUNICATION">Communication digitale</option>
+        </select>
+      </label>
+      <label className="block text-xs font-semibold text-neutral-600">
         Nom du projet
         <input required value={title} onChange={(e) => setTitle(e.target.value)} className={field} placeholder="Ex. : Workclass" />
       </label>
@@ -241,7 +249,7 @@ function NewProjectForm({ onCreated }: { onCreated: (project: ShowcaseProject) =
       </label>
       <label className="block text-xs font-semibold text-neutral-600">
         Type
-        <input required value={type} onChange={(e) => setType(e.target.value)} className={field} placeholder="Ex. : Plateforme web" />
+        <input required value={type} onChange={(e) => setType(e.target.value)} className={field} placeholder={kind === "COMMUNICATION" ? "Ex. : Gestion des réseaux sociaux" : "Ex. : Plateforme web"} />
       </label>
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
       <Button type="submit" disabled={saving} className="w-full gap-1.5 rounded-full">

@@ -312,6 +312,8 @@ export function updatePageSection(id: string, data: PageSectionInput) {
 }
 
 export interface ShowcaseProjectInput {
+  project_kind?: import("@/lib/api/types").ShowcaseProjectKind;
+  communication?: import("@/lib/api/types").ShowcaseCommunication;
   slug?: string;
   category: string;
   sector: string;

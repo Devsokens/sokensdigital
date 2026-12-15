@@ -8,6 +8,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8
 export function toProject(p: ApiShowcaseProject): Project {
   return {
     slug: p.slug,
+    kind: p.project_kind === "COMMUNICATION" ? "COMMUNICATION" : "WEB",
+    communication: p.communication ?? {},
     category: p.category,
     sector: p.sector,
     type: p.type,

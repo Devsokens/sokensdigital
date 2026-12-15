@@ -6,6 +6,7 @@ import { splitLead } from "./case-text";
 import { frenchSpacing, type Section } from "./cms";
 import { Editable, ManagedElsewhere } from "./editable";
 import { ProjectCaseStudy } from "./project-case-study";
+import { ProjectCommunication } from "./project-communication";
 import { ProjectGallery } from "./project-gallery";
 import { excerpt } from "./project-screen";
 import { ProjectsCta } from "./projects-page";
@@ -77,6 +78,7 @@ export function ProjectDetailView({ project, related, cta, editing = false }: { 
   const need = project.challengeSummary || excerpt(project.challenge || project.description);
   const answer = project.solutionSummary || excerpt(project.solution || project.description);
   const stats = (project.stats ?? []).filter((s) => s.value.trim());
+  const isComm = project.kind === "COMMUNICATION";
   const chips = [
     { key: "type", value: project.type },
     { key: "timeline", value: project.timeline },
@@ -119,7 +121,7 @@ export function ProjectDetailView({ project, related, cta, editing = false }: { 
                   chip.value || editing ? (
                     <span key={chip.key} style={{ padding: "6px 13px", borderRadius: "999px", border: "1px solid rgba(255,255,255,0.12)", fontSize: "13.5px", color: "oklch(var(--sd-fg-2))" }}>
                       <Editable path={{ scope: "project", key: chip.key }} value={chip.value}>
-                        {chip.value || (chip.key === "type" ? "Type" : "Durée")}
+                        {chip.value || (chip.key === "type" ? "Type" : isComm ? "Période" : "Durée")}
                       </Editable>
                     </span>
                   ) : null,
@@ -137,8 +139,8 @@ export function ProjectDetailView({ project, related, cta, editing = false }: { 
             <div className="sd-bw sd-btn-row" style={{ animationDelay: "0.38s", display: "flex", flexWrap: "wrap", gap: "12px" }}>
               {(project.projectUrl || editing) && (
                 <a className="sd-ghost sd-arrow-link" href={project.projectUrl || "#"} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: "8px", height: "52px", padding: "0 22px", borderRadius: "12px", border: "1px solid rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.03)", color: "oklch(var(--sd-fg))", fontSize: "15.5px", fontWeight: 500 }}>
-                  <Editable path={{ scope: "project", key: "project_url" }} value={project.projectUrl ?? ""} hint="Adresse du site en ligne (https://…). Laissez vide pour masquer ce bouton.">
-                    {project.projectUrl ? "Visiter le site" : "Ajouter l'adresse du site"}
+                  <Editable path={{ scope: "project", key: "project_url" }} value={project.projectUrl ?? ""} hint={isComm ? "Lien vers la page ou le compte géré (https://…). Laissez vide pour masquer ce bouton." : "Adresse du site en ligne (https://…). Laissez vide pour masquer ce bouton."}>
+                    {project.projectUrl ? (isComm ? "Voir la page" : "Visiter le site") : isComm ? "Ajouter le lien de la page" : "Ajouter l'adresse du site"}
                   </Editable>
                   <svg className="sd-arr" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M7 17 17 7" />
@@ -147,7 +149,7 @@ export function ProjectDetailView({ project, related, cta, editing = false }: { 
                 </a>
               )}
               <Link className="sd-shimmer sd-arrow-link" href="/contact" style={{ display: "inline-flex", alignItems: "center", gap: "10px", height: "52px", padding: "0 24px", borderRadius: "12px", background: "oklch(var(--sd-primary))", color: "oklch(var(--sd-on-primary))", fontWeight: 600, fontSize: "15.5px" }}>
-                Démarrer un projet similaire
+                {isComm ? "Lancer une campagne similaire" : "Démarrer un projet similaire"}
                 <ArrowIcon size={17} />
               </Link>
             </div>
@@ -189,7 +191,7 @@ export function ProjectDetailView({ project, related, cta, editing = false }: { 
           </div>
 
           {(stats.length > 0 || editing) && (
-            <Editable path={{ scope: "project", key: "stats" }} kind="list" value={stats.map((s) => `${s.value} | ${s.label}`)} hint="Un chiffre par ligne, sous la forme « valeur | libellé » (ex. : +40 % | de réservations en ligne).">
+            <Editable path={{ scope: "project", key: "stats" }} kind="list" value={stats.map((s) => `${s.value} | ${s.label}`)} hint={isComm ? "Un résultat par ligne, « valeur | libellé » (ex. : +12 000 | abonnés gagnés, 8 % | taux d'engagement, 350 000 | personnes touchées)." : "Un chiffre par ligne, sous la forme « valeur | libellé » (ex. : +40 % | de réservations en ligne)."}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
                 {stats.length ? (
                   stats.map((stat) => (
@@ -199,13 +201,15 @@ export function ProjectDetailView({ project, related, cta, editing = false }: { 
                     </div>
                   ))
                 ) : (
-                  <span style={{ fontSize: "14px", color: "oklch(var(--sd-fg-4))" }}>Ajouter des chiffres clés (facultatif)</span>
+                  <span style={{ fontSize: "14px", color: "oklch(var(--sd-fg-4))" }}>{isComm ? "Ajouter les performances (abonnés, portée, engagement…)" : "Ajouter des chiffres clés (facultatif)"}</span>
                 )}
               </div>
             </Editable>
           )}
 
-          {(project.technologies.length > 0 || editing) && (
+          {isComm && <ProjectCommunication project={project} editing={editing} />}
+
+          {!isComm && (project.technologies.length > 0 || editing) && (
             <div className="sd-rv" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 16px" }}>
               <span style={LABEL}>Technologies</span>
               <Editable path={{ scope: "project", key: "technologies" }} kind="list" value={project.technologies} hint="Une technologie par ligne. Les plus courantes (Next.js, Python, Django, PostgreSQL, Docker, AWS, Redis) s'affichent avec leur logo.">

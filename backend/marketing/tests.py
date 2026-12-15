@@ -342,6 +342,32 @@ class ShowcaseProjectViewSetTests(APITestCase):
         # slug stays stable — only auto-derived once, on first save.
         self.assertEqual(project.slug, 'original-titre-unique')
 
+    def test_communication_project_details_are_cleaned_and_public(self):
+        payload = {
+            **self.payload, 'title': 'Campagne Comm', 'project_kind': 'COMMUNICATION',
+            'communication': {
+                'networks': ['Facebook', 'Instagram', '  '], 'formula': 'Pro',
+                'deliverables': ['48 | publications'], 'unknown': 'ignoré',
+            },
+        }
+        response = self.client_marketing.post('/api/v1/marketing/cms/showcase-projects/', payload, format='json')
+        self.assertEqual(response.status_code, 201)
+        project = ShowcaseProject.objects.get(slug='campagne-comm')
+        self.assertEqual(project.project_kind, 'COMMUNICATION')
+        self.assertEqual(project.communication, {
+            'formula': 'Pro', 'networks': ['Facebook', 'Instagram'], 'deliverables': ['48 | publications'],
+        })
+        public = APIClient().get('/api/v1/public/showcase-projects/campagne-comm/')
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.data['project_kind'], 'COMMUNICATION')
+        self.assertEqual(public.data['communication']['networks'], ['Facebook', 'Instagram'])
+
+    def test_communication_must_be_an_object(self):
+        response = self.client_marketing.post(
+            '/api/v1/marketing/cms/showcase-projects/', {**self.payload, 'communication': ['x']}, format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_public_list_only_shows_active(self):
         ShowcaseProject.objects.create(title='Inactif Titre Unique', is_active=False, **{k: v for k, v in self.payload.items() if k != 'title'})
         active = ShowcaseProject.objects.create(title='Actif Titre Unique', **{k: v for k, v in self.payload.items() if k != 'title'})

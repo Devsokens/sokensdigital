@@ -6,6 +6,7 @@ import { AnimatedTitle, frenchSpacing, resolveSection, type Section } from "./cm
 import * as D from "./defaults";
 import { Editable, EditableSection, ManagedElsewhere } from "./editable";
 import { ProjectScreen, excerpt } from "./project-screen";
+import { ProjectsFilter } from "./projects-filter";
 import { ArrowIcon, Breadcrumb, FONT_DISPLAY, FONT_DISPLAY_SYS, FONT_MONO, HEADER_HEIGHT, underHeader } from "./ui";
 
 /* Page Projets : études de cas tirées des projets vitrine du CMS (vraies
@@ -48,6 +49,7 @@ function ProjectsHero({ section }: { section: Section }) {
 function CaseStudy({ project, reverse }: { project: Project; reverse: boolean }) {
   const slug = project.slug;
   const chips = [
+    { key: "kind", value: project.kind === "COMMUNICATION" ? "Communication digitale" : "" },
     { key: "type", value: project.type },
     { key: "timeline", value: project.timeline },
   ].filter((chip) => chip.value);
@@ -73,9 +75,13 @@ function CaseStudy({ project, reverse }: { project: Project; reverse: boolean })
           )}
           {chips.map((chip) => (
             <span key={chip.key} style={{ padding: "5px 12px", borderRadius: "999px", border: "1px solid rgba(255,255,255,0.12)", fontSize: "13px", color: "oklch(var(--sd-fg-2))" }}>
-              <Editable path={{ scope: "project", key: chip.key, slug }} value={chip.value}>
-                {chip.value}
-              </Editable>
+              {chip.key === "kind" ? (
+                chip.value
+              ) : (
+                <Editable path={{ scope: "project", key: chip.key, slug }} value={chip.value}>
+                  {chip.value}
+                </Editable>
+              )}
             </span>
           ))}
         </div>
@@ -196,11 +202,11 @@ export function ProjectsView({ sections, projects }: { sections: PageSection[]; 
       <section style={{ padding: "0 0 clamp(88px, 10vw, 136px)" }}>
         <div style={{ maxWidth: "1240px", margin: "0 auto", padding: "0 clamp(20px, 4vw, 40px)", display: "flex", flexDirection: "column", gap: "24px" }}>
           <ManagedElsewhere label="Textes modifiables au clic ; captures, ordre et visibilité : liste des projets ci-dessous">
-            <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+            <ProjectsFilter kinds={projects.map((p) => p.kind ?? "WEB")}>
               {projects.map((project, i) => (
                 <CaseStudy key={project.slug} project={project} reverse={i % 2 === 1} />
               ))}
-            </div>
+            </ProjectsFilter>
           </ManagedElsewhere>
           {cta && (
             <EditableSection section={cta} name="Appel à l'action">

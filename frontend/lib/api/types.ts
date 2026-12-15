@@ -393,7 +393,25 @@ export interface ShowcaseProjectStat {
   label: string;
 }
 
+/** Détails d'un projet de communication digitale. Listes : « valeur | libellé »
+ * pour les livrables, « réseau | lien | légende » pour les publications. */
+export interface ShowcaseCommunication {
+  networks?: string[];
+  formula?: string;
+  objectives?: string[];
+  target?: string;
+  editorial_line?: string;
+  frequency?: string;
+  content_types?: string[];
+  deliverables?: string[];
+  posts?: string[];
+}
+
+export type ShowcaseProjectKind = "WEB" | "COMMUNICATION";
+
 export interface ShowcaseProject {
+  project_kind?: ShowcaseProjectKind;
+  communication?: ShowcaseCommunication;
   /** Admin-only — absent from the public serializer's response. */
   id?: string;
   slug: string;
