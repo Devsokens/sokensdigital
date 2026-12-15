@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { isActive, useOnScreen } from "../use-on-screen";
 
 const AUTO_MS = 4200;
 const RESUME_AFTER_MS = 6000;
@@ -21,6 +22,8 @@ export function ProjectDeck({ children, cardWidth = 760, cardHeight = 600 }: { c
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const justDragged = useRef(false);
   const lastWheel = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(rootRef);
 
   const go = useCallback(
     (delta: number, manual = true) => {
@@ -35,16 +38,17 @@ export function ProjectDeck({ children, cardWidth = 760, cardHeight = 600 }: { c
     if (n < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = window.setInterval(() => {
-      if (hover || document.visibilityState !== "visible" || Date.now() < pausedUntil.current) return;
+      if (hover || !isActive(onScreen) || Date.now() < pausedUntil.current) return;
       go(1, false);
     }, AUTO_MS);
     return () => window.clearInterval(t);
-  }, [n, hover, go]);
+  }, [n, hover, go, onScreen]);
 
   if (n === 0) return null;
 
   return (
     <div
+      ref={rootRef}
       role="region"
       aria-roledescription="carrousel"
       aria-label="Projets"

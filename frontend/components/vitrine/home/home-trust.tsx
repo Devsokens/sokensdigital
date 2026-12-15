@@ -113,9 +113,29 @@ function LogoMarquee({ partners }: { partners: { name: string; logo: string }[] 
       } else {
         pos = el.scrollLeft;
       }
-      frame = requestAnimationFrame(tick);
+      if (running) frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    // Boucle d'animation arrêtée hors écran ou onglet caché : aucun calcul
+    // à 60 i/s pour une bande que personne ne voit.
+    let running = false;
+    let onScreen = false;
+    const sync = () => {
+      const want = onScreen && document.visibilityState === "visible";
+      if (want && !running) {
+        running = true;
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      } else if (!want && running) {
+        running = false;
+        cancelAnimationFrame(frame);
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(el);
+    document.addEventListener("visibilitychange", sync);
 
     const onEnter = () => { hovering = true; };
     const onLeave = () => { hovering = false; dragging = null; pause(); };
@@ -140,7 +160,10 @@ function LogoMarquee({ partners }: { partners: { name: string; logo: string }[] 
     el.addEventListener("wheel", onUserScroll, { passive: true });
     el.addEventListener("touchmove", onUserScroll, { passive: true });
     return () => {
+      running = false;
       cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
       el.removeEventListener("mouseenter", onEnter);
       el.removeEventListener("mouseleave", onLeave);
       el.removeEventListener("pointerdown", onDown);

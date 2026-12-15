@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isActive, useOnScreen } from "../use-on-screen";
 import Image from "next/image";
 import { Title, frenchSpacing, str, strList, type Section } from "../cms";
 import { AddItem, Editable, ItemTools, useEditor } from "../editable";
@@ -35,13 +36,17 @@ export function HomeServices({ section }: { section: Section }) {
   const [active, setActive] = useState(0);
   // Incrémenté à chaque choix manuel : relance le minuteur et la barre de progression.
   const [cycle, setCycle] = useState(0);
+  const rootRef = useRef<HTMLElement>(null);
+  const onScreen = useOnScreen(rootRef);
 
   useEffect(() => {
     // Pas de défilement automatique dans l'éditeur : on modifie le service ouvert.
     if (editor) return;
-    const timer = setInterval(() => setActive((i) => (i + 1) % Math.max(services.length, 1)), ROTATE_MS);
+    const timer = setInterval(() => {
+      if (isActive(onScreen)) setActive((i) => (i + 1) % Math.max(services.length, 1));
+    }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [cycle, services.length, editor]);
+  }, [cycle, services.length, editor, onScreen]);
 
   const pick = (i: number) => {
     setActive(i);
@@ -53,7 +58,7 @@ export function HomeServices({ section }: { section: Section }) {
   const { Visual, image } = services[current];
 
   return (
-    <section id="services" style={{ padding: "clamp(88px, 10vw, 136px) 0" }}>
+    <section ref={rootRef} id="services" style={{ padding: "clamp(88px, 10vw, 136px) 0" }}>
       <div style={{ maxWidth: "1240px", margin: "0 auto", padding: "0 clamp(20px, 4vw, 40px)" }}>
         <div className="sd-rv" style={{ maxWidth: "760px", marginBottom: "56px" }}>
           {section.kicker && (

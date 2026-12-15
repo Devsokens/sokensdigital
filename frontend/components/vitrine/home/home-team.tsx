@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isActive, useOnScreen } from "../use-on-screen";
 import { Title, frenchSpacing, str, type Section } from "../cms";
 import { AddItem, Editable, ItemTools, useEditor } from "../editable";
 import { Eyebrow, FONT_DISPLAY, FONT_DISPLAY_SYS, FONT_MONO } from "../ui";
@@ -37,13 +38,17 @@ export function HomeTeam({ section }: { section: Section }) {
   const [active, setActive] = useState(0);
   // Incrémenté à chaque choix manuel : relance le défilement automatique.
   const [cycle, setCycle] = useState(0);
+  const rootRef = useRef<HTMLElement>(null);
+  const onScreen = useOnScreen(rootRef);
 
   useEffect(() => {
     // Pas de défilement automatique dans l'éditeur : on modifie le membre affiché.
     if (editor || team.length < 2) return;
-    const timer = setInterval(() => setActive((i) => (i + 1) % team.length), ROTATE_MS);
+    const timer = setInterval(() => {
+      if (isActive(onScreen)) setActive((i) => (i + 1) % team.length);
+    }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [cycle, team.length, editor]);
+  }, [cycle, team.length, editor, onScreen]);
 
   if (!team.length) return null;
   const current = Math.min(active, team.length - 1);
@@ -56,7 +61,7 @@ export function HomeTeam({ section }: { section: Section }) {
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <section id="equipe" style={{ padding: "clamp(88px, 10vw, 136px) 0", background: "oklch(var(--sd-bg-deep))", borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)", overflow: "hidden" }}>
+    <section ref={rootRef} id="equipe" style={{ padding: "clamp(88px, 10vw, 136px) 0", background: "oklch(var(--sd-bg-deep))", borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)", overflow: "hidden" }}>
       <div style={{ maxWidth: "1240px", margin: "0 auto", padding: "0 clamp(20px, 4vw, 40px)" }}>
         <div className="sd-rv" style={{ maxWidth: "720px", marginBottom: "56px" }}>
           <Eyebrow>

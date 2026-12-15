@@ -38,6 +38,10 @@ const SAFETY_REFRESH_MS = 10 * 60_000;
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const VERSION_INTERVAL_MS = 5 * 60_000;
 const IDLE_AFTER_MS = 20_000;
+// Personne devant l'écran depuis 5 min : vérification espacée à 20 s
+// (au lieu de 4 s) — 5 fois moins de requêtes pour un onglet oublié.
+const AWAY_AFTER_MS = 5 * 60_000;
+const AWAY_INTERVAL_MS = 20_000;
 const CURRENT_BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 
 let lastInteraction = Date.now();
@@ -97,6 +101,13 @@ export function AutoRefresh() {
     };
     const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    // Présence (souris qui bouge) : ne retarde pas les actualisations, sert
+    // seulement à savoir si quelqu'un est devant l'écran.
+    let lastPresence = Date.now();
+    const present = () => {
+      lastPresence = Date.now();
+    };
+    window.addEventListener("pointermove", present, { passive: true });
 
     let hiddenSince = 0;
     let lastEmit = Date.now();
@@ -137,8 +148,12 @@ export function AutoRefresh() {
     }
 
     let lastSlowCheck = 0;
+    let lastPoll = 0;
     const dataTimer = window.setInterval(async () => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const away = Date.now() - Math.max(lastInteraction, lastPresence) > AWAY_AFTER_MS;
+      if (away && Date.now() - lastPoll < AWAY_INTERVAL_MS) return;
+      lastPoll = Date.now();
       await checkDataVersion();
       const realtime =
         refreshPending && pendingScopes !== "all" && [...pendingScopes].some((s) => REALTIME_SCOPES.includes(s));
@@ -194,6 +209,7 @@ export function AutoRefresh() {
 
     return () => {
       events.forEach((e) => window.removeEventListener(e, touch));
+      window.removeEventListener("pointermove", present);
       window.clearInterval(dataTimer);
       window.clearInterval(versionTimer);
       document.removeEventListener("visibilitychange", onVisibility);
