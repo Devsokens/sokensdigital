@@ -251,10 +251,20 @@ class SetUserRoleSerializer(serializers.Serializer):
 
 class AuditLogSerializer(serializers.ModelSerializer):
     user = UserBriefSerializer(read_only=True)
+    department_name = serializers.CharField(source='department.name', read_only=True, default=None)
+    user_roles = serializers.SerializerMethodField()
 
     class Meta:
         model = AuditLog
-        fields = ['id', 'user', 'action', 'entity_type', 'entity_id', 'details', 'ip_address', 'created_at']
+        fields = [
+            'id', 'user', 'user_roles', 'department', 'department_name', 'module', 'action',
+            'entity_type', 'entity_id', 'details', 'ip_address', 'created_at',
+        ]
+
+    def get_user_roles(self, obj):
+        if obj.user is None:
+            return []
+        return [role.name for role in obj.user.roles.all()]
         read_only_fields = fields
 
 

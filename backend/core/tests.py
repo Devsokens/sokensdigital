@@ -660,6 +660,39 @@ class AuditLogViewSetTests(APITestCase):
         response = self.client_outsider.get('/api/v1/audit-logs/')
         self.assertEqual(response.status_code, 403)
 
+    def test_write_requests_are_logged_with_department_and_filterable(self):
+        compta = Department.objects.create(name='Comptabilité et fiscalité')
+        self.super_admin.department = compta
+        self.super_admin.save()
+        response = self.client_super_admin.post('/api/v1/departments/', {'name': 'Nouveau pôle'}, format='json')
+        self.assertIn(response.status_code, (200, 201))
+        log = AuditLog.objects.filter(details__auto=True, action='CREATION').latest('created_at')
+        self.assertEqual(log.user, self.super_admin)
+        self.assertEqual(log.department, compta)
+        self.assertEqual(log.details['label'], 'Nouveau pôle')
+
+        response = self.client_super_admin.get(f'/api/v1/audit-logs/?department={compta.id}')
+        self.assertEqual(response.status_code, 200)
+        results = response.json()['results']
+        self.assertTrue(results)
+        self.assertTrue(all(r['department_name'] == 'Comptabilité et fiscalité' for r in results))
+        self.assertIn('user_roles', results[0])
+
+    def test_reads_are_not_logged(self):
+        before = AuditLog.objects.count()
+        self.client_super_admin.get('/api/v1/audit-logs/')
+        self.assertEqual(AuditLog.objects.count(), before)
+
+    def test_api_delete_is_logged_once_with_author(self):
+        dept = Department.objects.create(name='Temporaire')
+        before = AuditLog.objects.count()
+        response = self.client_super_admin.delete(f'/api/v1/departments/{dept.id}/')
+        self.assertIn(response.status_code, (200, 204))
+        new_logs = AuditLog.objects.filter(entity_id=str(dept.id))
+        self.assertEqual(AuditLog.objects.count(), before + new_logs.count())
+        self.assertEqual(new_logs.count(), 1)
+        self.assertEqual(new_logs.get().user, self.super_admin)
+
 
 class UserListViewTests(APITestCase):
     def setUp(self):

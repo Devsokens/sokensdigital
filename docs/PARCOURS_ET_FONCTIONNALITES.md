@@ -190,3 +190,19 @@ Une nouvelle app `services` s'appuie sur les modules existants sans créer de se
 ## Actualisation en temps réel
 
 Comptabilité, factures, devis, contrats, trésorerie, abonnements et achats : les écrans se mettent à jour quelques secondes après une modification (vérification toutes les 4 s), sauf pendant une saisie ou avec une fenêtre ouverte. Les autres modules gardent le rythme de 30 s.
+
+## Journal d'activité (Super-Admin)
+
+- Chaque écriture réussie de l'API par un utilisateur connecté (création, modification, suppression, action métier : valider, rapprocher, envoyer…) est tracée automatiquement (`core/audit.py`, `AuditActivityMiddleware`) : auteur, **département de l'auteur au moment de l'action**, module, type et identifiant de l'objet, libellé lisible, IP. Le contenu des requêtes n'est pas stocké.
+- Exclus (bruit technique) : messagerie, compteur de changements, tâches planifiées, appareils push, notifications, pages publiques.
+- Écran RH > Audit log : filtres par département, module, action, type d'objet, période et recherche (auteur, objet) ; rôles et e-mail de l'auteur affichés.
+
+## Trésorerie > Banque : suppression
+
+- Réservée au Super-Administrateur, avec triple confirmation (deux validations puis saisie de `SUPPRIMER`, exigée aussi par l'API : `?confirm=SUPPRIMER`).
+- Un mouvement rapproché peut être supprimé : son écriture de banque reste au Grand Livre et doit être contrepassée à la main. Trace `MOUVEMENT_BANCAIRE_SUPPRIME` dans le journal.
+
+## Projets vitrine : communication digitale
+
+- Type de projet « Web et logiciel » ou « Communication digitale » (`project_kind`). Un projet de communication remplace les technologies par ses rubriques (`communication`) : réseaux gérés, formule, objectifs, cible, ligne éditoriale, rythme et types de contenus, livrables (« quantité | libellé »), publications phares (« réseau | lien | légende », liens http(s) uniquement). Les chiffres clés servent de performances (abonnés, portée, engagement).
+- Page Projets : filtre par type quand les deux types existent.

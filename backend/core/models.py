@@ -26,14 +26,18 @@ def hash_email(email: str) -> str:
 
 
 class AuditLogManager(models.Manager):
-    def log_action(self, user, action, entity_type, entity_id, details=None, ip_address=None):
+    def log_action(self, user, action, entity_type, entity_id, details=None, ip_address=None, module=''):
         # We need to make sure user is actually a User instance and not AnonymousUser
         u = user if user and not getattr(user, 'is_anonymous', False) and isinstance(user, User) else None
         return self.create(
             user=u,
+            # Département de l'auteur au moment de l'action (figé : reste
+            # juste même s'il change de département ensuite).
+            department_id=getattr(u, 'department_id', None) if u else None,
+            module=(module or '')[:50],
             action=action[:100],
             entity_type=entity_type,
-            entity_id=str(entity_id),
+            entity_id=str(entity_id)[:255],
             details=details or {},
             ip_address=ip_address
         )
@@ -41,6 +45,9 @@ class AuditLogManager(models.Manager):
 class AuditLog(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True)
+    department = models.ForeignKey('Department', on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
+    # Module de la plateforme (finance, marketing, rh…), pour le filtre.
+    module = models.CharField(max_length=50, blank=True, default='')
     action = models.CharField(max_length=100)
     entity_type = models.CharField(max_length=255)
     entity_id = models.CharField(max_length=255)
@@ -54,6 +61,9 @@ class AuditLog(models.Model):
         indexes = [
             models.Index(fields=['action']),
             models.Index(fields=['entity_type']),
+            models.Index(fields=['department', 'created_at']),
+            models.Index(fields=['module']),
+            models.Index(fields=['created_at']),
         ]
 
 class LoggedModel(models.Model):
@@ -67,8 +77,10 @@ class LoggedModel(models.Model):
         ]
 
     def delete(self, *args, **kwargs):
-        user = kwargs.pop('user', None)
+        from core.audit import current_request, current_user, mark_logged, module_for_path
+        user = kwargs.pop('user', None) or current_user()
         ip_address = kwargs.pop('ip_address', None)
+        request = current_request()
         
         # Serialize existing data
         details = model_to_dict(self)
@@ -83,8 +95,10 @@ class LoggedModel(models.Model):
             entity_type=self.__class__.__name__,
             entity_id=str(self.id),
             details={"deleted_data": details_json},
-            ip_address=ip_address
+            ip_address=ip_address or (request.META.get('REMOTE_ADDR') if request is not None else None),
+            module=module_for_path(request.path) if request is not None else '',
         )
+        mark_logged(request)
         super().delete(*args, **kwargs)
 
 class Department(LoggedModel):

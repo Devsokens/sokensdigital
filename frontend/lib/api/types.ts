@@ -1259,6 +1259,12 @@ export interface CapitalContribution {
 export interface AuditLogEntry {
   id: string;
   user: UserBrief | null;
+  /** Rôles (noms Django) de l'auteur. */
+  user_roles?: string[];
+  /** Département de l'auteur au moment de l'action. */
+  department?: string | null;
+  department_name?: string | null;
+  module?: string;
   action: string;
   entity_type: string;
   entity_id: string;

@@ -143,8 +143,26 @@ export function deactivateUser(userId: string) {
   return apiFetch<UserBrief>(`/api/v1/users/${userId}/deactivate/`, { method: "POST" });
 }
 
-export function listAuditLogs() {
-  return apiFetch<Paginated<AuditLogEntry>>("/api/v1/audit-logs/");
+export interface AuditLogFilters {
+  department?: string;
+  module?: string;
+  action?: string;
+  entity_type?: string;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+  page?: number;
+}
+
+export function listAuditLogs(filters: AuditLogFilters = {}) {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") qs.set(key, String(value));
+  const query = qs.toString();
+  return apiFetch<Paginated<AuditLogEntry>>(`/api/v1/audit-logs/${query ? `?${query}` : ""}`);
+}
+
+export function getAuditLogFacets() {
+  return apiFetch<{ modules: string[]; actions: string[]; entity_types: string[] }>("/api/v1/audit-logs/facets/");
 }
 
 export function listRoles() {

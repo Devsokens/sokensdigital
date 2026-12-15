@@ -10,7 +10,8 @@ from django.db.models import Count, F, Sum, Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiExample, extend_schema, extend_schema_view
 from rest_framework import mixins, permissions, status, viewsets
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -1097,6 +1098,12 @@ class DeleteUserAccountView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class AuditLogPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = 'page_size'
+    max_page_size = 200
+
+
 @extend_schema_view(
     list=extend_schema(
         tags=['Administration & RH'],
@@ -1108,9 +1115,48 @@ class DeleteUserAccountView(APIView):
     retrieve=extend_schema(tags=['Administration & RH'], summary='Get an audit log entry'),
 )
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = AuditLog.objects.select_related('user').order_by('-created_at')
+    """Filtres : ?department=<id|none>, ?user=<id>, ?module=, ?action=,
+    ?entity_type=, ?date_from=AAAA-MM-JJ, ?date_to=AAAA-MM-JJ, ?search=."""
+    queryset = AuditLog.objects.select_related('user', 'user__department', 'department').prefetch_related('user__roles').order_by('-created_at')
     serializer_class = AuditLogSerializer
     permission_classes = [IsSuperAdmin]
+    pagination_class = AuditLogPagination
+    filter_backends = []
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        params = self.request.query_params
+        department = params.get('department')
+        if department == 'none':
+            qs = qs.filter(department__isnull=True)
+        elif department:
+            qs = qs.filter(department_id=department)
+        for param, field in (('user', 'user_id'), ('module', 'module'), ('action', 'action'), ('entity_type', 'entity_type')):
+            if params.get(param):
+                qs = qs.filter(**{field: params[param]})
+        if params.get('date_from'):
+            qs = qs.filter(created_at__date__gte=params['date_from'])
+        if params.get('date_to'):
+            qs = qs.filter(created_at__date__lte=params['date_to'])
+        search = (params.get('search') or '').strip()
+        if search:
+            from django.db.models import Q
+            qs = qs.filter(
+                Q(user__first_name__icontains=search) | Q(user__last_name__icontains=search)
+                | Q(entity_type__icontains=search) | Q(entity_id__icontains=search)
+                | Q(action__icontains=search) | Q(details__label__icontains=search)
+            )
+        return qs
+
+    @action(detail=False, methods=['get'])
+    def facets(self, request):
+        """Valeurs disponibles pour les filtres (modules, actions, types)."""
+        base = AuditLog.objects.all()
+        return Response({
+            'modules': sorted(m for m in base.values_list('module', flat=True).distinct() if m),
+            'actions': sorted(base.values_list('action', flat=True).distinct()),
+            'entity_types': sorted(base.values_list('entity_type', flat=True).distinct()),
+        })
 
 
 @extend_schema_view(
