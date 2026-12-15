@@ -10,8 +10,9 @@ const BEHIND = 3; // cartes visibles en arrière-plan
  * et passe devant la précédente ; les cartes déjà vues restent empilées
  * derrière, décalées, réduites et floutées. Défilement automatique, avec
  * pause au survol / focus ; flèches, points et glissement au doigt ou à la
- * souris pour piloter à la main (le défilement reprend ensuite). */
-export function ProjectDeck({ children, cardWidth = 420, cardHeight = 520 }: { children: ReactNode; cardWidth?: number; cardHeight?: number }) {
+ * souris, ou geste horizontal du pavé tactile / molette, pour piloter à la
+ * main (le défilement reprend ensuite). Pas de boutons. */
+export function ProjectDeck({ children, cardWidth = 760, cardHeight = 600 }: { children: ReactNode; cardWidth?: number; cardHeight?: number }) {
   const cards = Children.toArray(children);
   const n = cards.length;
   const [active, setActive] = useState(0);
@@ -19,6 +20,7 @@ export function ProjectDeck({ children, cardWidth = 420, cardHeight = 520 }: { c
   const pausedUntil = useRef(0);
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const justDragged = useRef(false);
+  const lastWheel = useRef(0);
 
   const go = useCallback(
     (delta: number, manual = true) => {
@@ -54,7 +56,7 @@ export function ProjectDeck({ children, cardWidth = 420, cardHeight = 520 }: { c
         if (e.key === "ArrowRight") go(1);
         if (e.key === "ArrowLeft") go(-1);
       }}
-      style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "28px" }}
+      style={{ display: "flex", justifyContent: "center" }}
     >
       <div
         onPointerDown={(e) => {
@@ -73,10 +75,18 @@ export function ProjectDeck({ children, cardWidth = 420, cardHeight = 520 }: { c
           if (justDragged.current) e.preventDefault();
           justDragged.current = false;
         }}
+        onWheel={(e) => {
+          // Geste horizontal uniquement : le défilement vertical de la page reste libre.
+          if (Math.abs(e.deltaX) < 30 || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
+          const now = Date.now();
+          if (now - lastWheel.current < 650) return;
+          lastWheel.current = now;
+          go(e.deltaX > 0 ? 1 : -1);
+        }}
         onPointerMove={(e) => {
           if (drag.current && Math.abs(e.clientX - drag.current.x) > 8) drag.current.moved = true;
         }}
-        style={{ position: "relative", width: `min(${cardWidth}px, 86vw)`, height: `${cardHeight}px`, touchAction: "pan-y", userSelect: "none" }}
+        style={{ position: "relative", width: `min(${cardWidth}px, 92vw)`, height: `min(${cardHeight}px, calc(92vw * 0.62 + 150px))`, touchAction: "pan-y", userSelect: "none", cursor: "grab" }}
       >
         {cards.map((card, i) => {
           // k = 0 : carte de devant ; 1..BEHIND : cartes précédentes (derrière) ;
@@ -109,42 +119,6 @@ export function ProjectDeck({ children, cardWidth = 420, cardHeight = 520 }: { c
           );
         })}
       </div>
-      {n > 1 && (
-        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <DeckButton label="Projet précédent" onClick={() => go(-1)} flip />
-          <div style={{ display: "flex", gap: "8px" }}>
-            {cards.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Projet ${i + 1}`}
-                aria-current={i === active || undefined}
-                onClick={() => {
-                  pausedUntil.current = Date.now() + RESUME_AFTER_MS;
-                  setActive(i);
-                }}
-                style={{ width: i === active ? "22px" : "8px", height: "8px", borderRadius: "999px", border: 0, padding: 0, cursor: "pointer", background: i === active ? "oklch(var(--sd-primary-hi))" : "rgba(255,255,255,0.22)", transition: "width 300ms ease" }}
-              />
-            ))}
-          </div>
-          <DeckButton label="Projet suivant" onClick={() => go(1)} />
-        </div>
-      )}
     </div>
-  );
-}
-
-function DeckButton({ label, onClick, flip }: { label: string; onClick: () => void; flip?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      style={{ width: "40px", height: "40px", borderRadius: "999px", border: "1px solid rgba(255,255,255,0.14)", background: "oklch(var(--sd-card))", color: "oklch(var(--sd-fg))", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: flip ? "scaleX(-1)" : undefined }}>
-        <path d="M5 12h14M13 6l6 6-6 6" />
-      </svg>
-    </button>
   );
 }
