@@ -9,7 +9,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8
 export async function getPageSections(page: SitePage): Promise<PageSection[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/public/cms/page-sections/?page=${page}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return [];
     return (await response.json()) as PageSection[];
@@ -57,7 +57,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/public/site-settings/`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return DEFAULT_SITE_SETTINGS;
     // Fusion : un champ absent de la réponse (backend pas encore migré)
@@ -160,13 +160,13 @@ export interface PublicFAQEntry {
   order: number;
 }
 
-/** Server-side fetch — same revalidate-every-60s pattern as getSiteSettings,
+/** Server-side fetch — same revalidate-every-5min pattern as getSiteSettings,
  * with an empty-array fallback so the /faq page never breaks if the
  * backend is unreachable. */
 export async function listPublicFAQ(): Promise<PublicFAQEntry[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/public/faq/`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return [];
     const data = await response.json();

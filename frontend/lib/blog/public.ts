@@ -51,7 +51,7 @@ export function toPost(p: ApiBlogPost): BlogPost {
 export async function getBlogPosts(): Promise<BlogPost[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/public/cms/blog/`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return [];
     const data = (await response.json()) as { results: ApiBlogPost[] };
@@ -64,7 +64,7 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/public/cms/blog/${slug}/`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return null;
     return toPost((await response.json()) as ApiBlogPost);

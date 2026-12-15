@@ -46,7 +46,7 @@ export async function getShowcaseProjects({ homepage = false }: { homepage?: boo
   try {
     const qs = homepage ? "?homepage=true" : "";
     const response = await fetch(`${API_BASE_URL}/api/v1/public/showcase-projects/${qs}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return [];
     const data = (await response.json()) as ApiShowcaseProject[];
@@ -59,7 +59,7 @@ export async function getShowcaseProjects({ homepage = false }: { homepage?: boo
 export async function getShowcaseProjectBySlug(slug: string): Promise<Project | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/public/showcase-projects/${slug}/`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
     });
     if (!response.ok) return null;
     return toProject((await response.json()) as ApiShowcaseProject);
