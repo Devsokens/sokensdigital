@@ -148,6 +148,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Doit être après AuthenticationMiddleware — voir django-axes docs.
     'axes.middleware.AxesMiddleware',
+    # Journal d'activité : chaque écriture réussie de l'API (core.audit).
+    'core.audit.AuditActivityMiddleware',
 ]
 
 AUTHENTICATION_BACKENDS = [
