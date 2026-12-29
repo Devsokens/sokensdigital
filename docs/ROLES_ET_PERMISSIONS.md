@@ -35,7 +35,7 @@ Sources dans le code :
 | Rôle | Nom applicatif | Attributions |
 |---|---|---|
 | Chef de Projet | `CHEF_DE_PROJET` | Projets qu'il dirige : découpage et attribution des tâches, coordination, temps passés, validation initiale des besoins de ses projets. |
-| Développeur | `DEVELOPPEUR` | Projets auxquels il est affecté, tâches techniques, saisie de son temps, expressions de besoins techniques. |
+| Développeur | `DEVELOPPEUR` | Projets auxquels il est affecté (budget visible seulement pour ceux-là), tâches techniques, saisie de son temps, documents des projets, rédaction des cahiers des charges. Pas de finances, d'administratif ni de devis ; ne peut pas envoyer de documents aux clients (`SEND_DOCUMENT_ROLES`) ; tableau de bord global sans montants (`finance_hidden`). |
 | Commercial | `COMMERCIAL` | Prospects (leads), création, modification et envoi des devis, paramètres des documents commerciaux. |
 | Comptable | `COMPTABLE` | Facturation client/fournisseur, encaissements, exécution des décaissements, pièces de paiement, taux de TVA et de CSS, tableau de bord financier, clôture et fiscalité. |
 | Caissier | `CAISSIER` | Caisse au quotidien (entrées et sorties d'espèces), pièces de caisse. |

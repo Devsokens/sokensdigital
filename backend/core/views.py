@@ -1362,12 +1362,36 @@ def _subscriptions_summary():
 
 @permission_classes([IsAuthenticated])
 def global_dashboard(request):
-    from core.permissions import is_subcontractor_only
+    from core.permissions import is_developer_only, is_subcontractor_only
     if is_subcontractor_only(request.user):
         return Response(status=status.HTTP_403_FORBIDDEN)
     cached = cache.get(GLOBAL_DASHBOARD_CACHE_KEY)
     if cached is not None:
-        return Response(cached)
+        return Response(_without_finance(cached) if is_developer_only(request.user) else cached)
+    payload = _compute_global_dashboard()
+    return Response(_without_finance(payload) if is_developer_only(request.user) else payload)
+
+
+# Montants retirés du tableau de bord global pour les développeurs : ils
+# voient l'activité (projets, tâches, tickets), pas les finances.
+_FINANCE_KEYS = (
+    'weighted_pipeline', 'cash_balance', 'gross_result', 'cash_balance_previous_month_end', 'pending_disbursements',
+)
+
+
+def _without_finance(payload):
+    data = dict(payload)
+    for key in _FINANCE_KEYS:
+        data[key] = None
+    data['trends'] = {**data.get('trends', {}), 'cash_balance': []}
+    data['project_categories'] = [{**c, 'budget': None} for c in data.get('project_categories', [])]
+    data['subscriptions'] = None
+    data['quotes'] = None
+    data['finance_hidden'] = True
+    return data
+
+
+def _compute_global_dashboard():
 
     # Local imports, same reasoning as global_search above and
     # send_quote_and_invoice_reminders.py — avoids core importing every
@@ -1563,7 +1587,7 @@ def global_dashboard(request):
     }
     payload['subscriptions'] = _subscriptions_summary()
     cache.set(GLOBAL_DASHBOARD_CACHE_KEY, payload, GLOBAL_DASHBOARD_CACHE_TTL)
-    return Response(payload)
+    return payload
 
 
 class PushDeviceView(APIView):

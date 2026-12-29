@@ -669,7 +669,9 @@ export interface GlobalDashboard {
   delivered_projects: number;
   /** Projets terminés / projets clos (terminés + annulés), en %. */
   delivery_rate: number | null;
-  quotes: { signed: number; pending: number; refused: number };
+  quotes: { signed: number; pending: number; refused: number } | null;
+  /** Vrai pour les développeurs : montants retirés par le serveur. */
+  finance_hidden?: boolean;
   tasks: { done: number; pending: number };
   /** Séries des 12 derniers mois, mois courant en dernier. */
   trends: {

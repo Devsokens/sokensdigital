@@ -19,6 +19,8 @@ import { DocumentPreviewCards } from "@/components/admin/marketing/document-prev
 import { DOCUMENT_COLOR_SWATCHES } from "@/components/admin/marketing/document-print-primitives";
 import { ClientLeadSelector, type SelectedClientEntity } from "@/components/admin/marketing/client-lead-selector";
 import { SendDocumentModal } from "@/components/admin/marketing/send-document-modal";
+import { useAuth } from "@/lib/auth/auth-context";
+import { canSendDocuments } from "@/lib/firebase/types";
 import { sendDocumentEmail } from "@/lib/api/marketing";
 import { Send } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,6 +41,9 @@ export function SpecificationEditor({
   basePath?: string;
 }) {
   const router = useRouter();
+  const { profile } = useAuth();
+  // Développeurs : rédaction oui, envoi au client non.
+  const canSend = canSendDocuments(profile);
   const [specType, setSpecType] = useState<SpecType>(spec?.spec_type ?? "FONCTIONNEL");
   const [title, setTitle] = useState(spec?.title ?? "");
   const [clientName, setClientName] = useState(spec?.client_name ?? "");
@@ -268,7 +273,7 @@ export function SpecificationEditor({
                   >
                     {saving ? <Loader2 className="size-4 animate-spin" /> : "Enregistrer"}
                   </Button>
-                  <Button
+                  {canSend && <Button
                     type="submit"
                     disabled={saving}
                     onClick={() => {
@@ -282,7 +287,7 @@ export function SpecificationEditor({
                       <Send className="size-3.5" />
                     )}
                     Enregistrer & Envoyer
-                  </Button>
+                  </Button>}
                 </div>
               )}
             </div>

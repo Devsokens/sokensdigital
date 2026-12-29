@@ -291,6 +291,10 @@ export function setTeamTimesheetDayStatus(userId: string, date: string, status: 
   });
 }
 
+export function deleteProjectDocument(projectId: string, documentId: string) {
+  return apiFetch<void>(`/api/v1/projects/${projectId}/documents/${documentId}/`, { method: "DELETE" });
+}
+
 export function listProjectDocuments(projectId: string) {
   return apiFetch<ProjectDocument[]>(`/api/v1/projects/${projectId}/documents/`);
 }

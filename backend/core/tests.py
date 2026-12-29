@@ -813,12 +813,18 @@ class GlobalDashboardTests(APITestCase):
         ]:
             self.assertIn(key, response.json())
 
-    def test_every_role_sees_the_same_payload(self):
+    def test_developer_sees_activity_without_amounts(self):
+        # Même tableau pour tous, sauf les développeurs : montants retirés.
         client_marketing = APIClient()
         client_marketing.force_authenticate(user=self.marketing_user)
         client_outsider = APIClient()
         client_outsider.force_authenticate(user=self.outsider)
-        self.assertEqual(client_marketing.get('/api/v1/dashboard/').json(), client_outsider.get('/api/v1/dashboard/').json())
+        full = client_marketing.get('/api/v1/dashboard/').json()
+        dev = client_outsider.get('/api/v1/dashboard/').json()
+        self.assertTrue(dev['finance_hidden'])
+        self.assertIsNone(dev['cash_balance'])
+        self.assertNotIn('finance_hidden', full)
+        self.assertEqual(full['active_projects'], dev['active_projects'])
 
     def test_unauthenticated_is_rejected(self):
         response = APIClient().get('/api/v1/dashboard/')
@@ -1114,3 +1120,21 @@ class RoleViewSetTests(APITestCase):
             f'/api/v1/roles/{role.id}/', {'permissions': {'projets': 'voir'}}, format='json',
         )
         self.assertEqual(response.status_code, 400)
+
+
+class MePhoneTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create(email='tel@sokensdigital.com', first_name='Tel')
+        self.client_user = APIClient()
+        self.client_user.force_authenticate(user=self.user)
+
+    def test_local_gabon_number_is_normalized(self):
+        response = self.client_user.patch('/api/v1/auth/me/', {'phone': '077 12 34 56'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.phone, '+24177123456')
+
+    def test_invalid_number_rejected(self):
+        response = self.client_user.patch('/api/v1/auth/me/', {'phone': 'abc'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('phone', response.json())

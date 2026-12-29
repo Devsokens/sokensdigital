@@ -196,3 +196,11 @@ export interface ChatMessage {
   pinnedBy?: string | null;
   pinnedAt?: unknown;
 }
+
+/** Rôles autorisés à envoyer des documents aux clients par e-mail
+ * (miroir de SEND_DOCUMENT_ROLES, marketing/views.py). */
+const SEND_DOCUMENT_ROLES: AppRole[] = ["SUPER_ADMIN", "RESPONSABLE_MARKETING_COM", "COMMERCIAL", "CHEF_DE_PROJET", "COMPTABLE", "RESPONSABLE_ADMINISTRATIF"];
+
+export function canSendDocuments(profile: Pick<Profile, "roles" | "role"> | null | undefined): boolean {
+  return profileRoles(profile).some((r) => SEND_DOCUMENT_ROLES.includes(r));
+}

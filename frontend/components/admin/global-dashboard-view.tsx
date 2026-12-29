@@ -137,7 +137,7 @@ function GoalGaugeWidget({
   quotes,
   tasks,
 }: {
-  quotes: GlobalDashboard["quotes"];
+  quotes: NonNullable<GlobalDashboard["quotes"]>;
   tasks: GlobalDashboard["tasks"];
 }) {
   const [gaugeTab, setGaugeTab] = useState<"devis" | "livrables">("devis");
@@ -240,6 +240,8 @@ function GoalGaugeWidget({
 }
 
 export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
+  // Développeurs : montants masqués par le serveur (finance_hidden).
+  const hideFinance = Boolean(data.finance_hidden);
   const [activityView, setActivityView] = useState<"days" | "months">("days");
 
   const cashNum = parseFloat(data.cash_balance) || 0;
@@ -270,6 +272,7 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
     <div className="space-y-6 pb-12">
       {/* Row 1: KPI Cards + Gauge Widget (compact height) */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {!hideFinance && (<>
         <TrendKpiCard
           title="Pipeline commercial pondéré"
           value={formatFcfa(pipelineNum)}
@@ -293,6 +296,7 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
           trendLabel={cashChange === null ? "Solde du compte bancaire (512)" : "vs fin du mois précédent"}
           isPositive={cashNum >= cashPrevious}
         />
+        </>)}
 
         <TrendKpiCard
           title="Délai moyen de livraison"
@@ -320,7 +324,7 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
           isPositive
         />
 
-        <GoalGaugeWidget quotes={data.quotes} tasks={data.tasks} />
+        {data.quotes && <GoalGaugeWidget quotes={data.quotes} tasks={data.tasks} />}
       </div>
 
       {/* Row 2: Main Activity Chart + Category Distribution Donut */}
@@ -412,7 +416,7 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
         <div className="flex flex-col justify-between rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-sm lg:col-span-5">
           <div className="border-b border-neutral-100 pb-3">
             <h2 className="text-base font-bold text-neutral-900">Répartition par pôle d&apos;expertise</h2>
-            <p className="text-xs text-neutral-400">Projets par catégorie et budget engagé</p>
+            <p className="text-xs text-neutral-400">{hideFinance ? "Projets par catégorie" : "Projets par catégorie et budget engagé"}</p>
           </div>
 
           {categories.length === 0 ? (
@@ -446,9 +450,9 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
                 </ResponsiveContainer>
 
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-xs font-semibold text-neutral-400">Budget total</span>
+                  <span className="text-xs font-semibold text-neutral-400">{hideFinance ? "Projets" : "Budget total"}</span>
                   <span className="text-sm font-black text-neutral-900 sm:text-base">
-                    {formatFcfa(categoryBudget)}
+                    {hideFinance ? categories.reduce((n, c) => n + c.count, 0) : formatFcfa(categoryBudget)}
                   </span>
                 </div>
               </div>
@@ -479,6 +483,7 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {!hideFinance && (
           <Link
             href="/admin/finance/dashboard"
             className="group rounded-2xl border border-neutral-200/80 bg-white p-4.5 shadow-sm transition hover:border-emerald-400 hover:shadow-md"
@@ -498,6 +503,7 @@ export function GlobalDashboardView({ data }: { data: GlobalDashboard }) {
               </strong>
             </div>
           </Link>
+          )}
 
           <Link
             href="/admin/technique/projets"

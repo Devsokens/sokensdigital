@@ -576,6 +576,24 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         return Response(ProjectDocumentSerializer(project.documents.select_related('uploaded_by'), many=True).data)
 
+    @action(
+        detail=True, methods=['delete'], url_path=r'documents/(?P<document_id>[^/.]+)',
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def delete_document(self, request, pk=None, document_id=None):
+        """Retirer un document : son auteur, le chef de projet ou le Super-Admin."""
+        project = self.get_object()
+        try:
+            document = project.documents.filter(pk=document_id).first()
+        except (DjangoValidationError, ValueError):
+            document = None
+        if document is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if not (document.uploaded_by_id == request.user.id or self._is_lead_or_admin(request, project)):
+            return Response({'detail': "Seul l'auteur du document ou le chef de projet peut le retirer."}, status=status.HTTP_403_FORBIDDEN)
+        document.delete(user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @extend_schema(
         tags=['Technique & Projets'],
         summary='Per-member productivity stats',

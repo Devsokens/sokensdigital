@@ -206,3 +206,12 @@ Comptabilité, factures, devis, contrats, trésorerie, abonnements et achats : l
 
 - Type de projet « Web et logiciel » ou « Communication digitale » (`project_kind`). Un projet de communication remplace les technologies par ses rubriques (`communication`) : réseaux gérés, formule, objectifs, cible, ligne éditoriale, rythme et types de contenus, livrables (« quantité | libellé »), publications phares (« réseau | lien | légende », liens http(s) uniquement). Les chiffres clés servent de performances (abonnés, portée, engagement).
 - Page Projets : filtre par type quand les deux types existent.
+
+## Projets : documents joints
+
+- Fiche projet, barre latérale, rubrique « Documents » : tout membre joint un ou plusieurs fichiers (bucket privé, liens signés à la lecture) ; l'auteur du document, le chef de projet ou le Super-Admin peut le retirer (`DELETE /projects/<id>/documents/<doc_id>/`).
+
+## Mon profil
+
+- Téléphone enregistré (chiffré, format international ; un numéro local à 8–9 chiffres est complété en +241).
+- Changement du mot de passe : mot de passe actuel exigé (reconnexion Firebase), nouveau mot de passe de 8 caractères minimum, saisi deux fois.

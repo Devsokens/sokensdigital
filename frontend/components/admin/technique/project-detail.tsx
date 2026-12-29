@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   Building2,
   CalendarDays,
+  FileText,
+  Paperclip,
   ChevronDown,
   LayoutDashboard,
   Layers,
@@ -19,7 +21,8 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
-import { getProject, listEpics, createEpic, updateEpic, deleteEpic } from "@/lib/api/projects";
+import { getProject, listEpics, createEpic, updateEpic, deleteEpic, uploadProjectDocument, deleteProjectDocument } from "@/lib/api/projects";
+import { getMe } from "@/lib/api/me";
 import { ProjectTaskBoard } from "@/components/admin/technique/project-task-board";
 import { EditProjectForm } from "@/components/admin/technique/project-list";
 import { PhaseForm, formatShortDate } from "@/components/admin/technique/project-phases";
@@ -238,6 +241,81 @@ function ProgressSection({ project, tasks }: { project: Project; tasks: ProjectT
             </p>
           )}
         </div>
+      )}
+    </SidebarSection>
+  );
+}
+
+/** Documents joints au projet (cahier des charges, maquettes, contrats…) :
+ * tout membre peut en ajouter ; l'auteur ou le chef de projet peut retirer. */
+function DocumentsSection({ project, onChange }: { project: Project; onChange: () => void }) {
+  // Identifiant Django (≠ uid Firebase) pour savoir qui peut retirer un document.
+  const [meId, setMeId] = useState<string | null>(null);
+  useEffect(() => {
+    getMe().then((me) => setMeId(me.id)).catch(() => {});
+  }, []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isLead = Boolean(meId && project.lead_project_manager?.id === meId);
+  const documents = project.documents ?? [];
+
+  async function add(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const file of Array.from(files)) await uploadProjectDocument(project.id, file);
+      onChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Envoi impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string, name: string) {
+    if (!window.confirm(`Retirer le document « ${name} » du projet ?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteProjectDocument(project.id, id);
+      onChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Suppression impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SidebarSection
+      title={`Documents (${documents.length})`}
+      action={
+        <label className={cn("inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10", busy && "pointer-events-none opacity-50")}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Paperclip className="size-3.5" />} Joindre
+          <input type="file" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+        </label>
+      }
+    >
+      {error && <p className="mb-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{error}</p>}
+      {documents.length === 0 ? (
+        <p className="px-1.5 text-xs text-neutral-400">Aucun document joint.</p>
+      ) : (
+        <ul className="space-y-1">
+          {documents.map((d) => (
+            <li key={d.id} className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-neutral-50">
+              <FileText className="size-4 shrink-0 text-neutral-400" />
+              <a href={d.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-sm text-neutral-800 hover:text-primary" title={d.original_filename}>
+                {d.original_filename}
+              </a>
+              {(isLead || (meId && d.uploaded_by?.id === meId)) && (
+                <button type="button" onClick={() => remove(d.id, d.original_filename)} aria-label={`Retirer ${d.original_filename}`} className="text-neutral-300 opacity-0 transition group-hover:opacity-100 hover:text-red-600 focus:opacity-100">
+                  <Trash2 className="size-3.5" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </SidebarSection>
   );
@@ -673,6 +751,8 @@ function ProjectSidebar({
       </SidebarSection>
 
       <TeamSection project={project} />
+
+      <DocumentsSection project={project} onChange={onChange} />
 
       {project.description && <DescriptionSection html={project.description} />}
       </div>

@@ -1,4 +1,7 @@
 import {
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   signInWithEmailAndPassword,
   signOut,
   type AuthError,
@@ -12,6 +15,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   "auth/invalid-email": "Adresse email invalide.",
   "auth/user-disabled": "Ce compte a été désactivé. Contactez un administrateur.",
   "auth/too-many-requests": "Trop de tentatives. Réessayez dans quelques minutes.",
+  "auth/wrong-password": "Mot de passe actuel incorrect.",
+  "auth/weak-password": "Nouveau mot de passe trop faible (8 caractères minimum).",
+  "auth/requires-recent-login": "Session trop ancienne : reconnectez-vous puis réessayez.",
 };
 
 export function friendlyAuthError(error: unknown): string {
@@ -22,6 +28,15 @@ export function friendlyAuthError(error: unknown): string {
 export async function signIn(email: string, password: string) {
   const credential = await signInWithEmailAndPassword(auth, email, password);
   return credential.user;
+}
+
+/** Changement de mot de passe : reconnexion avec l'ancien (exigée par
+ * Firebase pour cette opération sensible), puis nouveau mot de passe. */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const current = auth.currentUser;
+  if (!current?.email) throw new Error("Aucune session active.");
+  await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, currentPassword));
+  await updatePassword(current, newPassword);
 }
 
 export async function signOutUser() {

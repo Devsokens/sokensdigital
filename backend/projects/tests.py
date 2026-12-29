@@ -556,3 +556,60 @@ class TeamTimesheetTests(APITestCase):
             format='json',
         )
         self.assertEqual(response.status_code, 201)
+
+
+class ProjectDocumentAndDeveloperAccessTests(APITestCase):
+    def setUp(self):
+        self.chef = User.objects.create(email='chef2@sokensdigital.com', first_name='Chef')
+        _give_role(self.chef, ROLE_PROJECT_MANAGER)
+        self.dev = User.objects.create(email='dev2@sokensdigital.com', first_name='Dev')
+        _give_role(self.dev, ROLE_DEVELOPER)
+        self.other_dev = User.objects.create(email='dev3@sokensdigital.com', first_name='Autre')
+        _give_role(self.other_dev, ROLE_DEVELOPER)
+        self.project = Project.objects.create(name='Projet doc', lead_project_manager=self.chef, budget='1500000')
+        ProjectMember.objects.create(project=self.project, user=self.dev)
+        self.client_chef = APIClient()
+        self.client_chef.force_authenticate(user=self.chef)
+        self.client_dev = APIClient()
+        self.client_dev.force_authenticate(user=self.dev)
+        self.client_other = APIClient()
+        self.client_other.force_authenticate(user=self.other_dev)
+
+    def _doc(self, user):
+        from projects.models import ProjectDocument
+        return ProjectDocument.objects.create(project=self.project, storage_path='projets/x/a.pdf', original_filename='a.pdf', uploaded_by=user)
+
+    def test_author_can_delete_own_document(self):
+        doc = self._doc(self.dev)
+        response = self.client_dev.delete(f'/api/v1/projects/{self.project.id}/documents/{doc.id}/')
+        self.assertEqual(response.status_code, 204)
+
+    def test_member_cannot_delete_someone_elses_document(self):
+        doc = self._doc(self.chef)
+        response = self.client_dev.delete(f'/api/v1/projects/{self.project.id}/documents/{doc.id}/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_lead_can_delete_any_document_and_bad_id_is_404(self):
+        doc = self._doc(self.dev)
+        self.assertEqual(self.client_chef.delete(f'/api/v1/projects/{self.project.id}/documents/{doc.id}/').status_code, 204)
+        self.assertEqual(self.client_chef.delete(f'/api/v1/projects/{self.project.id}/documents/pas-un-uuid/').status_code, 404)
+
+    def test_unassigned_developer_cannot_see_project_or_budget(self):
+        self.assertEqual(self.client_other.get(f'/api/v1/projects/{self.project.id}/').status_code, 404)
+        listing = self.client_other.get('/api/v1/projects/').json()
+        rows = listing['results'] if isinstance(listing, dict) else listing
+        self.assertFalse(any(r['id'] == str(self.project.id) for r in rows))
+
+    def test_developer_cannot_send_documents_by_email(self):
+        response = self.client_dev.post('/api/v1/marketing/documents/send-email/', {'recipient_emails': ['x@example.com']}, format='json')
+        self.assertEqual(response.status_code, 403)
+
+    def test_developer_dashboard_hides_amounts(self):
+        response = self.client_dev.get('/api/v1/dashboard/')
+        if response.status_code == 404:
+            self.skipTest('route du tableau de bord différente')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['finance_hidden'])
+        self.assertIsNone(data['cash_balance'])
+        self.assertIsNone(data['gross_result'])

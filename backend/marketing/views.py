@@ -90,6 +90,13 @@ CONTRACT_ROLES = (ROLE_RESPONSABLE_ADMINISTRATIF, ROLE_COMMERCIAL, ROLE_RESPONSA
 # role from both departments (plus Super-Admin) can read/write any of
 # them, no per-owner restriction (collaborative internal doc, unlike Quote).
 SPECIFICATION_ROLES = (ROLE_RESPONSABLE_MARKETING_COM, ROLE_PROJECT_MANAGER, ROLE_DEVELOPER, ROLE_SUPER_ADMIN)
+# Envoi de documents par e-mail aux clients : pas les développeurs ni les
+# sous-traitants (ils rédigent, l'envoi revient au commercial / marketing /
+# chef de projet / finance / administration).
+SEND_DOCUMENT_ROLES = (
+    ROLE_RESPONSABLE_MARKETING_COM, ROLE_COMMERCIAL, ROLE_PROJECT_MANAGER, ROLE_COMPTABLE,
+    ROLE_RESPONSABLE_ADMINISTRATIF, ROLE_SUPER_ADMIN,
+)
 
 PUBLIC_LEAD_RATE_LIMIT = 3  # per IP
 PUBLIC_LEAD_RATE_WINDOW = 60  # seconds
@@ -1430,6 +1437,8 @@ class SendDocumentEmailView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        if not has_role(request.user, *SEND_DOCUMENT_ROLES):
+            return Response({'detail': "Votre rôle ne permet pas d'envoyer des documents aux clients."}, status=status.HTTP_403_FORBIDDEN)
         recipient_emails = request.data.get('recipient_emails') or []
         if isinstance(recipient_emails, str):
             recipient_emails = [e.strip() for e in recipient_emails.split(',') if e.strip()]

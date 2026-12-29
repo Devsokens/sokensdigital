@@ -122,7 +122,22 @@ class MeUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'avatar_url']
+        fields = ['first_name', 'last_name', 'avatar_url', 'phone']
+
+    def validate_phone(self, value):
+        """Format international E.164 ; un numéro local à 8 ou 9 chiffres est
+        considéré gabonais (+241). Vide : numéro retiré."""
+        import re
+        raw = re.sub(r'[\s.\-()]', '', value or '')
+        if not raw:
+            return ''
+        if raw.startswith('00'):
+            raw = '+' + raw[2:]
+        if not raw.startswith('+'):
+            raw = '+241' + raw.lstrip('0') if len(raw) in (8, 9) else '+' + raw
+        if not re.fullmatch(r'\+[1-9]\d{6,14}', raw):
+            raise serializers.ValidationError('Numéro invalide (ex. : +241 77 12 34 56).')
+        return raw
 
 
 # Nom applicatif (SNAKE_CASE, stocké dans le profil Firestore et utilisé
