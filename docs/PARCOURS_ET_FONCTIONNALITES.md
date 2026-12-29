@@ -219,4 +219,4 @@ Comptabilité, factures, devis, contrats, trésorerie, abonnements et achats : l
 ## Retirer un utilisateur (Super-Admin)
 
 - RH > Utilisateurs, menu de la ligne : « Supprimer l'utilisateur », réservé au Super-Admin (jamais son propre compte), triple confirmation : deux validations puis saisie de `SUPPRIMER` (exigée aussi par l'API : `?confirm=SUPPRIMER`).
-- Effet : compte de connexion Firebase et profil supprimés, rôles, titres (gérant, RCF), permissions, appartenance aux projets, épingles et appareils push retirés ; la personne disparaît des listes. La ligne Django, la fiche employé et l'historique (journal d'activité, temps, besoins) sont conservés pour ne pas casser les liens.
+- Effet : compte de connexion Firebase et profil supprimés, rôles, titres (gérant, RCF), permissions, appartenance aux projets (et aux salons de projet), épingles et appareils push retirés ; les projets qu'il ou elle menait se retrouvent sans chef de projet (à réassigner) ; la personne disparaît des listes. La ligne Django, la fiche employé et l'historique (journal d'activité, temps, besoins) sont conservés pour ne pas casser les liens.

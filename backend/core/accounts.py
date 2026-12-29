@@ -28,6 +28,11 @@ class AccountDeletionError(Exception):
 def delete_platform_account(user, actor=None, ip_address=None):
     if user.account_deleted_at:
         return
+    old_uid = user.firebase_uid
+    from projects.models import Project
+    project_ids = set(
+        Project.objects.filter(memberships__user=user).values_list('id', flat=True)
+    ) | set(Project.objects.filter(lead_project_manager=user).values_list('id', flat=True))
 
     if user.firebase_uid:
         from firebase_admin import auth as firebase_auth
@@ -66,6 +71,10 @@ def delete_platform_account(user, actor=None, ip_address=None):
         from projects.models import ProjectMember
         ProjectMember.objects.filter(user=user).delete()
         user.pinned_projects.clear()
+        # Plus chef d'aucun projet : le Super-Admin en désignera un autre.
+        led = list(Project.objects.filter(lead_project_manager=user).values_list('id', flat=True))
+        if led:
+            Project.objects.filter(id__in=led).update(lead_project_manager=None)
         from core.models import PushDevice
         PushDevice.objects.filter(user=user).delete()
         AuditLog.objects.log_action(
@@ -73,6 +82,33 @@ def delete_platform_account(user, actor=None, ip_address=None):
             action='USER_ACCOUNT_DELETE',
             entity_type='User',
             entity_id=str(user.pk),
-            details={'name': f'{user.first_name} {user.last_name}'.strip()},
+            details={
+                'name': f'{user.first_name} {user.last_name}'.strip(),
+                'projects_left': [str(pid) for pid in project_ids],
+                'projects_without_lead': [str(pid) for pid in led],
+            },
             ip_address=ip_address,
         )
+    if old_uid and project_ids:
+        transaction.on_commit(lambda: _remove_from_project_rooms(old_uid, project_ids))
+
+
+def _remove_from_project_rooms(uid, project_ids):
+    """Salons de projet (Firestore) : membres recalculés sans la personne, et
+    son uid retiré des membres ajoutés à la main. Au mieux : un échec est
+    journalisé (le compte de connexion est déjà supprimé)."""
+    from core.firestore_client import set_chat_room_members, update_chat_room_extra_members
+    from projects.models import Project
+    for project in Project.objects.filter(id__in=project_ids).select_related('lead_project_manager'):
+        room_id = f'project-{project.id}'
+        try:
+            uids = set()
+            if project.lead_project_manager_id and project.lead_project_manager.firebase_uid:
+                uids.add(project.lead_project_manager.firebase_uid)
+            for member in project.memberships.select_related('user'):
+                if member.user.firebase_uid:
+                    uids.add(member.user.firebase_uid)
+            set_chat_room_members(room_id, list(uids))
+            update_chat_room_extra_members(room_id, remove=[uid])
+        except Exception:
+            logger.exception('Salon %s : retrait de %s impossible', room_id, uid)
