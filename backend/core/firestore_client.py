@@ -502,12 +502,26 @@ def remove_uid_from_all_chat_rooms(uid: str) -> int:
     from firebase_admin import firestore as fb_firestore
     client = _get_client()
     rooms = {}
+    failures = 0
     for field in ('memberUids', 'extraMemberUids'):
-        for snap in client.collection('chatRooms').where(field, 'array_contains', uid).stream():
-            rooms[snap.id] = snap.reference
-    for ref in rooms.values():
-        ref.update({
-            'memberUids': fb_firestore.ArrayRemove([uid]),
-            'extraMemberUids': fb_firestore.ArrayRemove([uid]),
-        })
-    return len(rooms)
+        try:
+            for snap in client.collection('chatRooms').where(field, 'array_contains', uid).stream():
+                rooms[snap.id] = snap.reference
+        except Exception:
+            failures += 1
+            logger.exception('Salons : recherche de %s dans %s impossible', uid, field)
+    done = 0
+    # Chaque salon isolément : un échec n'empêche pas de retirer les autres.
+    for room_id, ref in rooms.items():
+        try:
+            ref.update({
+                'memberUids': fb_firestore.ArrayRemove([uid]),
+                'extraMemberUids': fb_firestore.ArrayRemove([uid]),
+            })
+            done += 1
+        except Exception:
+            failures += 1
+            logger.exception('Salon %s : retrait de %s impossible', room_id, uid)
+    if failures:
+        raise RuntimeError(f'{failures} opération(s) de retrait de {uid} en échec')
+    return done

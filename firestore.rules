@@ -14,6 +14,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Compte retiré par le Super-Admin : profil supprimé, plus aucun accès
+    // à la messagerie même si son uid traîne encore dans un salon.
+    function hasProfile() {
+      return exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+
     function getUserData() {
       return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
     }
@@ -31,8 +37,7 @@ service cloud.firestore {
     function isAddedMember(roomData) {
       return roomData.roomType != 'DIRECT' && roomData.roomType != 'COMPANY' &&
         roomData.get('extraMemberUids', []) is list && request.auth.uid in roomData.get('extraMemberUids', []) &&
-        // Compte retiré : profil supprimé, plus d'accès même si l'uid traîne encore.
-        exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+        hasProfile();
     }
 
     function isSuperAdmin() {
@@ -105,7 +110,7 @@ service cloud.firestore {
       // create a new DM, and without this branch `resource.data` on a null
       // resource throws inside the rule, which Firestore reports back to
       // the client as permission-denied instead of a clean "not found".
-      allow read: if isAuth() && (
+      allow read: if isAuth() && hasProfile() && (
         resource == null ||
         isAddedMember(resource.data) ||
         resource.data.roomType == 'COMPANY' ||
@@ -135,7 +140,7 @@ service cloud.firestore {
         // confondus. On reprend donc ici, explicitement, la même condition
         // par type de salon que pour la lecture du salon lui-même et pour
         // la création d'un message (juste en dessous).
-        allow read: if isAuth() && (
+        allow read: if isAuth() && hasProfile() && (
           isAddedMember(get(/databases/$(database)/documents/chatRooms/$(roomId)).data) ||
           (
             get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType == 'COMPANY'
@@ -164,7 +169,7 @@ service cloud.firestore {
         // createdAt imposé par le serveur Firestore : un message ne peut pas
         // être antidaté (le serveur s'y fie pour les anciennes pièces jointes
         // de messagerie, voir core.views.ChatAttachmentLinkView).
-        allow create: if isAuth() &&
+        allow create: if isAuth() && hasProfile() &&
           request.resource.data.authorUid == request.auth.uid &&
           request.resource.data.createdAt == request.time && (
           isAddedMember(get(/databases/$(database)/documents/chatRooms/$(roomId)).data) ||
