@@ -66,14 +66,12 @@ class DeleteUserAccountTests(APITestCase):
     def test_deleted_lead_is_removed_from_led_projects(self, firebase_delete, profile_delete):
         from projects.models import Project
         project = Project.objects.create(name='Mené', lead_project_manager=self.dev)
-        with patch('core.firestore_client.set_chat_room_members') as set_members, \
-                patch('core.firestore_client.update_chat_room_extra_members') as extra, \
+        with patch('core.firestore_client.remove_uid_from_all_chat_rooms') as remove_rooms, \
                 self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(_client(self.admin).delete(self._url(self.dev)).status_code, 204)
         project.refresh_from_db()
         self.assertIsNone(project.lead_project_manager)
-        set_members.assert_called_once_with(f'project-{project.id}', [])
-        extra.assert_called_once_with(f'project-{project.id}', remove=['uid-dev'])
+        remove_rooms.assert_called_once_with('uid-dev')
 
     def test_deleted_user_leaves_the_user_list(self, firebase_delete, profile_delete):
         _client(self.admin).delete(self._url(self.dev))

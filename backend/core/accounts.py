@@ -89,26 +89,17 @@ def delete_platform_account(user, actor=None, ip_address=None):
             },
             ip_address=ip_address,
         )
-    if old_uid and project_ids:
-        transaction.on_commit(lambda: _remove_from_project_rooms(old_uid, project_ids))
+    if old_uid:
+        transaction.on_commit(lambda: _remove_from_chat_rooms(old_uid))
 
 
-def _remove_from_project_rooms(uid, project_ids):
-    """Salons de projet (Firestore) : membres recalculés sans la personne, et
-    son uid retiré des membres ajoutés à la main. Au mieux : un échec est
-    journalisé (le compte de connexion est déjà supprimé)."""
-    from core.firestore_client import set_chat_room_members, update_chat_room_extra_members
-    from projects.models import Project
-    for project in Project.objects.filter(id__in=project_ids).select_related('lead_project_manager'):
-        room_id = f'project-{project.id}'
-        try:
-            uids = set()
-            if project.lead_project_manager_id and project.lead_project_manager.firebase_uid:
-                uids.add(project.lead_project_manager.firebase_uid)
-            for member in project.memberships.select_related('user'):
-                if member.user.firebase_uid:
-                    uids.add(member.user.firebase_uid)
-            set_chat_room_members(room_id, list(uids))
-            update_chat_room_extra_members(room_id, remove=[uid])
-        except Exception:
-            logger.exception('Salon %s : retrait de %s impossible', room_id, uid)
+def _remove_from_chat_rooms(uid):
+    """Retire l'uid de TOUS les salons Firestore qui le listent (projets,
+    salons où la personne avait été ajoutée à la main, messages directs).
+    Au mieux : un échec est journalisé (le compte de connexion est déjà
+    supprimé, il ne peut plus servir)."""
+    from core.firestore_client import remove_uid_from_all_chat_rooms
+    try:
+        remove_uid_from_all_chat_rooms(uid)
+    except Exception:
+        logger.exception('Retrait de %s des salons de discussion impossible', uid)

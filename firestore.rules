@@ -30,7 +30,9 @@ service cloud.firestore {
     // Membres ajoutés à un salon (Resp. des Opérations / Gérant, via Django).
     function isAddedMember(roomData) {
       return roomData.roomType != 'DIRECT' && roomData.roomType != 'COMPANY' &&
-        roomData.get('extraMemberUids', []) is list && request.auth.uid in roomData.get('extraMemberUids', []);
+        roomData.get('extraMemberUids', []) is list && request.auth.uid in roomData.get('extraMemberUids', []) &&
+        // Compte retiré : profil supprimé, plus d'accès même si l'uid traîne encore.
+        exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
     }
 
     function isSuperAdmin() {

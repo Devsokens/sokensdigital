@@ -493,3 +493,21 @@ def update_chat_room_extra_members(room_id: str, add: list[str] | None = None, r
         room_ref.update({'extraMemberUids': fb_firestore.ArrayUnion(add)})
     if remove:
         room_ref.update({'extraMemberUids': fb_firestore.ArrayRemove(remove)})
+
+
+def remove_uid_from_all_chat_rooms(uid: str) -> int:
+    """Retire un uid de tous les salons qui le listent (memberUids et
+    extraMemberUids), quel que soit le type de salon. Retourne le nombre de
+    salons modifiés."""
+    from firebase_admin import firestore as fb_firestore
+    client = _get_client()
+    rooms = {}
+    for field in ('memberUids', 'extraMemberUids'):
+        for snap in client.collection('chatRooms').where(field, 'array_contains', uid).stream():
+            rooms[snap.id] = snap.reference
+    for ref in rooms.values():
+        ref.update({
+            'memberUids': fb_firestore.ArrayRemove([uid]),
+            'extraMemberUids': fb_firestore.ArrayRemove([uid]),
+        })
+    return len(rooms)
