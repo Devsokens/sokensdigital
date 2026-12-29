@@ -54,12 +54,20 @@ def delete_platform_account(user, actor=None, ip_address=None):
         user.firebase_uid = None
         user.is_active = False
         user.is_gerant = False
+        user.is_rcf = False
         user.permission_overrides = {}
         user.account_deleted_at = timezone.now()
         user.save(update_fields=[
-            'firebase_uid', 'is_active', 'is_gerant', 'permission_overrides', 'account_deleted_at',
+            'firebase_uid', 'is_active', 'is_gerant', 'is_rcf', 'permission_overrides', 'account_deleted_at',
         ])
         user.roles.clear()
+        # Retrait complet de l'application : plus membre d'aucun projet,
+        # plus d'épingles ni d'appareils de notification push.
+        from projects.models import ProjectMember
+        ProjectMember.objects.filter(user=user).delete()
+        user.pinned_projects.clear()
+        from core.models import PushDevice
+        PushDevice.objects.filter(user=user).delete()
         AuditLog.objects.log_action(
             user=actor,
             action='USER_ACCOUNT_DELETE',

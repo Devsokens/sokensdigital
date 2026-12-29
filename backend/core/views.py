@@ -1080,6 +1080,12 @@ class DeleteUserAccountView(APIView):
                 {'detail': 'Vous ne pouvez pas supprimer votre propre compte.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # 3e confirmation de l'écran, exigée aussi par l'API.
+        if request.query_params.get('confirm') != 'SUPPRIMER':
+            return Response(
+                {'detail': 'Confirmation manquante : saisissez SUPPRIMER pour confirmer.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         try:
             delete_platform_account(django_user, actor=request.user, ip_address=request.META.get('REMOTE_ADDR'))

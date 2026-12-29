@@ -215,3 +215,8 @@ Comptabilité, factures, devis, contrats, trésorerie, abonnements et achats : l
 
 - Téléphone enregistré (chiffré, format international ; un numéro local à 8–9 chiffres est complété en +241).
 - Changement du mot de passe : mot de passe actuel exigé (reconnexion Firebase), nouveau mot de passe de 8 caractères minimum, saisi deux fois.
+
+## Retirer un utilisateur (Super-Admin)
+
+- RH > Utilisateurs, menu de la ligne : « Supprimer l'utilisateur », réservé au Super-Admin (jamais son propre compte), triple confirmation : deux validations puis saisie de `SUPPRIMER` (exigée aussi par l'API : `?confirm=SUPPRIMER`).
+- Effet : compte de connexion Firebase et profil supprimés, rôles, titres (gérant, RCF), permissions, appartenance aux projets, épingles et appareils push retirés ; la personne disparaît des listes. La ligne Django, la fiche employé et l'historique (journal d'activité, temps, besoins) sont conservés pour ne pas casser les liens.

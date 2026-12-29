@@ -131,7 +131,8 @@ export function setUserRole(userId: string, data: { roles: string[]; department_
  * rattaché à ce user_id), voir backend/core/views.py::DeactivateUserView. */
 /** Supprime le compte plateforme (connexion, rôles) — la fiche employé reste. */
 export function deleteUserAccount(userId: string) {
-  return apiFetch<void>(`/api/v1/users/${userId}/account/`, { method: "DELETE" });
+  // `confirm=SUPPRIMER` : 3e confirmation de l'écran, exigée par l'API.
+  return apiFetch<void>(`/api/v1/users/${userId}/account/?confirm=SUPPRIMER`, { method: "DELETE" });
 }
 
 /** Supprime la fiche employé ET son compte utilisateur. */

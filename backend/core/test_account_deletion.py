@@ -30,7 +30,7 @@ class DeleteUserAccountTests(APITestCase):
         self.profile = EmployeeProfile.objects.create(user=self.dev, position='Développeur')
 
     def _url(self, user):
-        return f'/api/v1/users/{user.pk}/account/'
+        return f'/api/v1/users/{user.pk}/account/?confirm=SUPPRIMER'
 
     def test_deleting_user_keeps_employee_record(self, firebase_delete, profile_delete):
         response = _client(self.admin).delete(self._url(self.dev))
@@ -44,6 +44,24 @@ class DeleteUserAccountTests(APITestCase):
         self.assertFalse(self.dev.is_active)
         self.assertFalse(self.dev.roles.exists())
         self.assertTrue(EmployeeProfile.objects.filter(pk=self.profile.pk).exists())
+
+    def test_delete_requires_typed_confirmation(self, firebase_delete, profile_delete):
+        response = _client(self.admin).delete(f'/api/v1/users/{self.dev.pk}/account/')
+        self.assertEqual(response.status_code, 400)
+        firebase_delete.assert_not_called()
+        self.dev.refresh_from_db()
+        self.assertIsNone(self.dev.account_deleted_at)
+
+    def test_deleted_user_is_removed_from_projects_and_titles(self, firebase_delete, profile_delete):
+        from projects.models import Project, ProjectMember
+        project = Project.objects.create(name='P', lead_project_manager=self.admin)
+        ProjectMember.objects.create(project=project, user=self.dev)
+        self.dev.is_rcf = True
+        self.dev.save()
+        self.assertEqual(_client(self.admin).delete(self._url(self.dev)).status_code, 204)
+        self.dev.refresh_from_db()
+        self.assertFalse(self.dev.is_rcf)
+        self.assertFalse(ProjectMember.objects.filter(user=self.dev).exists())
 
     def test_deleted_user_leaves_the_user_list(self, firebase_delete, profile_delete):
         _client(self.admin).delete(self._url(self.dev))

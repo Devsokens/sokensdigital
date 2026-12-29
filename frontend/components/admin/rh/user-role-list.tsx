@@ -135,6 +135,15 @@ export function UserRoleList() {
 
   // Supprimer le compte : connexion et rôles disparaissent, la fiche
   // employé reste (voir backend core/accounts.py). Super-Admin uniquement.
+  /** Triple confirmation : deux validations, puis saisie de SUPPRIMER
+   * dans la fenêtre (ConfirmModal). Super-Admin uniquement. */
+  function askDeleteAccount(row: MergedUser) {
+    const who = row.name || row.email;
+    if (!confirm(`Retirer complètement ${who} de l'application ?`)) return;
+    if (!confirm(`Deuxième confirmation : ${who} ne pourra plus se connecter, perd ses rôles, ses titres et sa place dans tous les projets. Action définitive. Continuer ?`)) return;
+    setToDelete(row);
+  }
+
   async function handleDeleteAccount(row: MergedUser) {
     await deleteUserAccount(row.djangoId);
     setRows((prev) => prev && prev.filter((r) => r.djangoId !== row.djangoId));
@@ -193,7 +202,7 @@ export function UserRoleList() {
         {isSuperAdmin && !isMe && (
           <>
             <ContextMenuSeparator />
-            <ContextMenuItem icon={Trash2} destructive onClick={() => setToDelete(row)}>
+            <ContextMenuItem icon={Trash2} destructive onClick={() => askDeleteAccount(row)}>
               Supprimer l&apos;utilisateur
             </ContextMenuItem>
           </>
@@ -356,7 +365,7 @@ export function UserRoleList() {
                           {isSuperAdmin && row.email.toLowerCase() !== myEmail && (
                             <button
                               type="button"
-                              onClick={() => setToDelete(row)}
+                              onClick={() => askDeleteAccount(row)}
                               className="block w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-destructive hover:bg-destructive/5"
                             >
                               Supprimer l&apos;utilisateur
@@ -409,7 +418,7 @@ export function UserRoleList() {
         title="Supprimer l'utilisateur"
         description={
           toDelete
-            ? `Le compte de ${toDelete.name || toDelete.email} sera supprimé : connexion et rôles retirés. Sa fiche employé est conservée.`
+            ? `Dernière confirmation. ${toDelete.name || toDelete.email} sera retiré(e) de l'application : connexion supprimée, rôles, titres et projets retirés. Sa fiche employé et l'historique (journal, temps saisis) sont conservés.`
             : ""
         }
         confirmLabel="Supprimer"
