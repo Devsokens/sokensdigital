@@ -826,6 +826,14 @@ class GlobalDashboardTests(APITestCase):
         self.assertNotIn('finance_hidden', full)
         self.assertEqual(full['active_projects'], dev['active_projects'])
 
+    def test_user_without_role_gets_no_amounts(self):
+        nobody = User.objects.create(email='sansrole@sokensdigital.com', first_name='Sans')
+        client = APIClient()
+        client.force_authenticate(user=nobody)
+        data = client.get('/api/v1/dashboard/').json()
+        self.assertTrue(data['finance_hidden'])
+        self.assertIsNone(data['gross_result'])
+
     def test_unauthenticated_is_rejected(self):
         response = APIClient().get('/api/v1/dashboard/')
         self.assertIn(response.status_code, (401, 403))

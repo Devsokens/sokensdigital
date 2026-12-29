@@ -348,11 +348,13 @@ def is_developer_only(user) -> bool:
     """Utilisateur n'ayant que des rôles techniques d'exécution (développeur,
     sous-traitants dev/designer) : ni finances, ni administratif, ni
     montants des projets auxquels il n'est pas affecté."""
-    from core.constants import DEV_LIKE_ROLES
+    from core.constants import DEV_LIKE_ROLES, SUBCONTRACTOR_ROLES
     if not user or getattr(user, 'is_anonymous', True):
-        return False
+        return True
+    # Refus par défaut : sans aucun rôle hors technique / sous-traitance
+    # (y compris un compte sans rôle), pas de montants.
     names = set(user.roles.values_list('name', flat=True))
-    return bool(names) and names <= set(DEV_LIKE_ROLES)
+    return not (names - set(DEV_LIKE_ROLES) - set(SUBCONTRACTOR_ROLES))
 
 
 def is_subcontractor_only(user) -> bool:
